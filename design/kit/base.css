@@ -200,6 +200,10 @@
      foot, dark gray with a frame line of black at the very bottom. */
   --entry-highlight: 1px;
   --entry-shadow: 2px;
+  /* How far a menu entry's line is lifted so its capitals, not its line, stand
+     in the middle of its face, as NeXTSTEP's do: 1 px, the distance TeX Gyre
+     Heros at the kit's size sets its capitals below its line's middle. */
+  --entry-cap-lift: 1px;
   /* A button: its words 3 px from its edge above and below and 14 px either
      side, moved 1 px right and down while it is pressed. */
   --button-pad-block: 3px;
