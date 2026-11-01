@@ -166,6 +166,22 @@
   --lamps-height: 22px;
 
   --row: 20px;           /* the menu raster, and the height of one entry */
+  /* A row of a selection list or of a browser's column, measured off Edit's
+     Open panel and the File Viewer: 15 px, the first ink of its words 3 px in
+     from the list's edge, which TeX Gyre Heros's side bearing of 1 px reaches
+     from an inset of 2. */
+  --list-row: 15px;
+  --list-inset: 2px;
+  /* A browser, measured off Edit's Open panel: its columns 4 px apart, each
+     titled in a sunken title 20 px tall with its edge, 2 px above its list,
+     the scroller along the foot 2 px under the lists, and the arrow on a
+     folder 7 by 7, its right edge 5 px from the list's: a row's inset and 3
+     more. */
+  --browser-gap: 4px;
+  --browser-title: 20px;
+  --browser-title-gap: 2px;
+  --branch-size: 7px;
+  --branch-gap: 3px;
   /* The black line round every window, panel, menu and pop-up list. */
   --frame-line: 1px;
   /* A title bar, measured off the running system: 19 rows of bar and 2 of
@@ -259,7 +275,13 @@
   --dock-width: 68px;    /* 64 of tile and the two-pixel bevel on each side */
   --resize-bar: 8px;     /* 1 shadow, 1 light, 6 face */
   --resize-end: 29px;    /* where the upright divider sits, from either end */
-  --scroller: 18px;      /* 16 of trough and the line on either side */
+  /* A scroller's bar, measured off the File Viewer and Edit's Open panel: a
+     face 16 px across that holds the trough, the knob and each arrow, a light
+     gray line round it and between its parts, and the black line against the
+     view, 19 px in all. */
+  --scroller: 19px;
+  --scroller-face: 16px;
+  --scroller-line: 1px;
 
   /* The floor every window shares. A window that needs more says so on itself,
      and the script reads it from there. */
@@ -331,6 +353,11 @@
   --arrow-right: url("parts/arrow-right.png");
   --radio: url("parts/radio.png");
   --radio-on: url("parts/radio-on.png");
+  /* The arrow a browser puts on a folder, on a plain row and on the chosen
+     one, which ../../design/controls.py cuts out of a grab of Edit's Open
+     panel. */
+  --branch: url("parts/branch.png");
+  --branch-chosen: url("parts/branch-chosen.png");
   /* The three edges below, which ../../design/edges.py draws in the grays
      at the top of this block. */
   --edge-sunken: url("parts/edge-sunken.svg");
@@ -898,6 +925,11 @@ nx-scroller {
   display: grid;
   grid-template-columns: auto 1fr;
   grid-template-rows: 1fr auto;
+  /* The sunken edge's inner line, black along the top and the left, lies on
+     the first pixel inside the border (base.css), and the bar and the view
+     start after it, as every scroller of the File Viewer and of Edit's Open
+     panel does: dark gray, black, then what scrolls. */
+  padding: var(--edge-border) 0 0 var(--edge-border);
 }
 nx-scroller > .bar { grid-row: 1 / -1; grid-column: 1; }
 nx-scroller > .bar.across { grid-row: 2; grid-column: 2; }
@@ -907,13 +939,18 @@ nx-scroller > :not(.bar) { grid-row: 1; grid-column: 2; }
 nx-scroller[bars="across"] > .bar.across { grid-column: 1 / -1; }
 nx-scroller[bars="across"] > :not(.bar) { grid-column: 1 / -1; }
 
+/* A light gray line runs round the bar's face and between the trough and each
+   arrow, and the black line stands against the view, as every scroller of the
+   File Viewer and of Edit's Open panel has them. */
 nx-scroller .bar {
   width: var(--scroller);
   flex: 0 0 auto;
   display: flex;
   flex-direction: column;
+  gap: var(--scroller-line);
+  padding: var(--scroller-line);
   border-right: var(--frame-line) solid var(--black);
-  background: var(--trough);
+  background: var(--light);
 }
 
 /* The same bar turned on its side: as tall as the other is wide, its line
@@ -928,13 +965,10 @@ nx-scroller .bar.across {
 }
 
 /* The trough holds the knob and gives it the room it slides in. */
-nx-scroller .trough { flex: 1 1 auto; position: relative; min-height: 0; min-width: 0; }
+nx-scroller .trough { flex: 1 1 auto; position: relative; min-height: 0; min-width: 0; background: var(--trough); }
 
-/* As wide as the trough holds, which is as wide as an arrow button below it.
-   The two are the same raised part of one bar and a reader sees them together,
-   so a knob inset by a pixel reads as the trough leaking down both its sides
-   and as a knob that missed its own bar. Inset it was: measured at 19 against
-   the button's 21.5 on a desk at 125 per cent. */
+/* As wide as the trough holds, which is as wide as an arrow button below it:
+   the face's 16 px, as the original's knob and arrows are. */
 nx-scroller .knob {
   position: absolute;
   left: 0; right: 0;
@@ -965,11 +999,11 @@ nx-scroller .bar.across .knob {
 
 /* Both arrows sit at the far end of the bar, side by side, and they go away
    with the knob when there is nothing to scroll. */
-nx-scroller .arrows { flex: 0 0 auto; }
-nx-scroller .bar.across .arrows { display: flex; }
+nx-scroller .arrows { flex: 0 0 auto; display: flex; flex-direction: column; gap: var(--scroller-line); }
+nx-scroller .bar.across .arrows { flex-direction: row; }
 nx-scroller .step {
   width: 100%;
-  height: var(--scroller);
+  height: var(--scroller-face);
   display: grid;
   place-items: center;
   background: var(--light);
@@ -983,7 +1017,7 @@ nx-scroller .step i { width: var(--arrow-size); height: var(--arrow-size); }
 nx-scroller .step.up i { background: var(--arrow-up); }
 nx-scroller .step.down i { background: var(--arrow-down); }
 
-nx-scroller .bar.across .step { width: var(--scroller); height: 100%; }
+nx-scroller .bar.across .step { width: var(--scroller-face); height: 100%; }
 nx-scroller .step.left i { background: var(--arrow-left); }
 nx-scroller .step.right i { background: var(--arrow-right); }
 
@@ -1789,30 +1823,109 @@ input.entry:focus { outline: var(--focus-ring) solid var(--black); outline-offse
 
 /* --- a selection list ---------------------------------------------------- */
 
-/* A list of choices, in NeXT's white. One is in force, and the one in force is
-   drawn the way NeXTSTEP drew a selected row, which is the colors turned
-   around rather than a mark beside it. */
+/* A list of choices, light gray, its chosen row white with black words, as
+   NeXTSTEP 3.3 draws a selection list and each column of a browser: measured
+   off Edit's Open panel and the File Viewer. A row is 15 px, and its words
+   stand with their capitals in its middle, lifted by --cap-lift as a button's
+   are: the row keeps twice that below them, which centering halves. */
 .options {
-  background: var(--white);
+  background: var(--light);
   min-height: 100%;
 }
 
 .option {
-  height: var(--row);
+  height: var(--list-row);
   display: flex;
   align-items: center;
-  padding: 0 var(--entry-inset);
+  padding: 0 var(--list-inset) calc(2 * var(--cap-lift));
   cursor: default;
 }
 
 .option[chosen] {
-  background: var(--black);
-  color: var(--white);
+  background: var(--white);
 }
 
 /* Where the keyboard is: a list takes the arrow keys while it has the focus,
    which the F12 menu needs, having no pointer to rely on. */
 .options:focus-visible { outline: var(--focus-ring) solid var(--black); outline-offset: var(--focus-gap); }
+
+/* --- a browser ----------------------------------------------------------- */
+
+/* NeXTSTEP 3.3's browser as its Open panel has one, measured off Edit's: two
+   columns in view side by side, each titled with its folder and with a
+   scroller of its own, an arrow on every folder, and a scroller along the
+   foot that moves along the path, a plain strip while every column is in
+   view.
+
+   An nx-scroller with the class browser and bars="across" holds a .path of
+   .column elements. Each column is a .heading and an nx-scroller around a
+   list (list.css), whose folders carry an i.branch after their words. */
+nx-scroller.browser {
+  border: 0;
+  padding: 0;
+}
+
+/* The strip along the foot is sunken on its own, under the lists rather than
+   round them: its edge, the inner line of that edge along the top and left,
+   the bar's light gray line, and its face, 21 px tall in all. */
+.browser > .bar.across {
+  height: calc(var(--scroller-face) + 2 * var(--scroller-line) + 3 * var(--edge-border));
+  border: var(--edge-border) solid;
+  border-image: var(--sunken);
+  padding: calc(var(--edge-border) + var(--scroller-line)) var(--scroller-line) var(--scroller-line)
+    calc(var(--edge-border) + var(--scroller-line));
+}
+
+.browser .path {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - var(--browser-gap)) / 2);
+  column-gap: var(--browser-gap);
+  padding-bottom: var(--browser-title-gap);
+}
+
+.browser .column {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  row-gap: var(--browser-title-gap);
+  min-height: 0;
+}
+
+/* A column's title: its folder's name, white and bold on the dark gray, in a
+   sunken edge whose inner line is black along the top and left and the
+   panel's light gray along the foot and right. */
+.browser .heading {
+  height: var(--browser-title);
+  display: grid;
+  place-items: center;
+  padding: var(--edge-border);
+  background: var(--dark) content-box;
+  color: var(--white);
+  font-weight: bold;
+  border: var(--edge-border) solid;
+  border-image: var(--sunken);
+}
+
+/* A folder's arrow stands at the right of its row, 5 px from the list's edge
+   as the Open panel has it. */
+.browser .option {
+  justify-content: space-between;
+  gap: var(--list-inset);
+  padding-right: calc(var(--list-inset) + var(--branch-gap));
+}
+
+/* The arrow stands in the middle of its row, 4 px from its top, so it is
+   not lifted with the row's words (list.css). */
+.browser .branch {
+  flex: 0 0 var(--branch-size);
+  height: var(--branch-size);
+  position: relative;
+  top: var(--cap-lift);
+  background: var(--branch);
+  image-rendering: pixelated;
+}
+
+.browser .option[chosen] .branch { background-image: var(--branch-chosen); }
 
 /* --- a row of choice cells ----------------------------------------------- */
 

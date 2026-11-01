@@ -339,26 +339,23 @@ nx-terminal .xterm-viewport::-webkit-scrollbar {
   white-space: pre-line;
 }
 
-/* The six systems, as a list in NeXT's white with one of them chosen. The same
-   shape the Preferences window gives the six languages, because it is the same
-   question: one of a set, and the set is short enough to show whole. */
+/* The six systems, as the kit's selection list with one of them chosen. The
+   same shape the Preferences window gives the six languages, because it is the
+   same question: one of a set, and the set is short enough to show whole, so
+   it stands in a sunken edge of its own rather than in a scroller. */
 .systems {
-  background: var(--white);
-  border: 1px solid;
+  min-height: 0;
+  border: var(--edge-border) solid;
   border-image: var(--sunken);
 }
 
-/* One system: whether it is here, its name, and what it costs. Three columns
-   rather than two, because whether it is here and how large it is are two
-   facts and one of them was hiding the other. */
+/* One system: whether it is here, its name, and what it costs, in a row of the
+   kit's list. Three columns rather than two, because whether it is here and
+   how large it is are two facts and one of them was hiding the other. */
 .system {
   display: grid;
   grid-template-columns: max-content 1fr max-content;
-  align-items: center;
   gap: 8px;
-  height: var(--row);
-  padding: 0 var(--entry-inset);
-  cursor: default;
 }
 
 /* The mark for a system that is already on the card, which is NeXT's own from
@@ -371,17 +368,6 @@ nx-terminal .xterm-viewport::-webkit-scrollbar {
   background-position: center;
 }
 .system-mark[here] { background-image: var(--Check); }
-
-/* On the row that is chosen the mark would be black on black, so it is turned
-   round the way the words above it are. */
-.system[chosen] .system-mark[here] { filter: invert(1); }
-
-/* The one chosen, drawn the way NeXTSTEP drew a selected row: the colors
-   turned around rather than a mark put beside it. */
-.system[chosen] {
-  background: var(--black);
-  color: var(--white);
-}
 
 /* What it costs to fetch, or that it is here already. In the smaller type the
    interface uses for what it says about itself rather than for what can be

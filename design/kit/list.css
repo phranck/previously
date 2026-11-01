@@ -1,24 +1,25 @@
 /* --- a selection list ---------------------------------------------------- */
 
-/* A list of choices, in NeXT's white. One is in force, and the one in force is
-   drawn the way NeXTSTEP drew a selected row, which is the colors turned
-   around rather than a mark beside it. */
+/* A list of choices, light gray, its chosen row white with black words, as
+   NeXTSTEP 3.3 draws a selection list and each column of a browser: measured
+   off Edit's Open panel and the File Viewer. A row is 15 px, and its words
+   stand with their capitals in its middle, lifted by --cap-lift as a button's
+   are: the row keeps twice that below them, which centering halves. */
 .options {
-  background: var(--white);
+  background: var(--light);
   min-height: 100%;
 }
 
 .option {
-  height: var(--row);
+  height: var(--list-row);
   display: flex;
   align-items: center;
-  padding: 0 var(--entry-inset);
+  padding: 0 var(--list-inset) calc(2 * var(--cap-lift));
   cursor: default;
 }
 
 .option[chosen] {
-  background: var(--black);
-  color: var(--white);
+  background: var(--white);
 }
 
 /* Where the keyboard is: a list takes the arrow keys while it has the focus,

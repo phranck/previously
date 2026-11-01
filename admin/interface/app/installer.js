@@ -212,7 +212,7 @@ function drawTheSystems(systems) {
   byId("installer-systems").replaceChildren(
     ...systems.map((system) => {
       const row = document.createElement("div");
-      row.className = "system";
+      row.className = "option system";
       row.toggleAttribute("chosen", system.identifier === chosenSystem);
 
       /* Whether it is already here, as a mark rather than as a word: NeXT's

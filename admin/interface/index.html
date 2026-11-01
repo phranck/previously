@@ -438,10 +438,9 @@
     </fieldset>
     <fieldset class="group" subject="systems">
       <legend data-t="installer.systems"></legend>
-      <!-- The six, drawn by the page. A list in NeXT's white, which is the
-           shape this interface already gives a set of things one of which is
-           chosen. -->
-      <div class="systems" id="installer-systems"></div>
+      <!-- The six, drawn by the page as the kit's selection list, which is the
+           shape this interface gives a set of things one of which is chosen. -->
+      <div class="systems options" id="installer-systems"></div>
       <p class="note" id="installer-systems-note"></p>
       <div class="buttons">
         <button id="installer-forget" data-t="button.remove"></button>
@@ -607,8 +606,8 @@
   <!-- One room per kind of document, and the window shows whichever the
        renderer for what it was handed owns. A window that knew both kinds
        would have three special cases by the third one. A picture is one
-       scrolling view. Notes are two side by side: every release as a list in
-       NeXT's white with a scroller of its own, newest first, and the notes of
+       scrolling view. Notes are two side by side: every release as a selection
+       list with a scroller of its own, newest first, and the notes of
        the chosen one beside it, which is the shape a list that can outgrow
        the window takes. -->
   <nx-scroller id="preview-picture-view">

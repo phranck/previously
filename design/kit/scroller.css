@@ -20,6 +20,11 @@ nx-scroller {
   display: grid;
   grid-template-columns: auto 1fr;
   grid-template-rows: 1fr auto;
+  /* The sunken edge's inner line, black along the top and the left, lies on
+     the first pixel inside the border (base.css), and the bar and the view
+     start after it, as every scroller of the File Viewer and of Edit's Open
+     panel does: dark gray, black, then what scrolls. */
+  padding: var(--edge-border) 0 0 var(--edge-border);
 }
 nx-scroller > .bar { grid-row: 1 / -1; grid-column: 1; }
 nx-scroller > .bar.across { grid-row: 2; grid-column: 2; }
@@ -29,13 +34,18 @@ nx-scroller > :not(.bar) { grid-row: 1; grid-column: 2; }
 nx-scroller[bars="across"] > .bar.across { grid-column: 1 / -1; }
 nx-scroller[bars="across"] > :not(.bar) { grid-column: 1 / -1; }
 
+/* A light gray line runs round the bar's face and between the trough and each
+   arrow, and the black line stands against the view, as every scroller of the
+   File Viewer and of Edit's Open panel has them. */
 nx-scroller .bar {
   width: var(--scroller);
   flex: 0 0 auto;
   display: flex;
   flex-direction: column;
+  gap: var(--scroller-line);
+  padding: var(--scroller-line);
   border-right: var(--frame-line) solid var(--black);
-  background: var(--trough);
+  background: var(--light);
 }
 
 /* The same bar turned on its side: as tall as the other is wide, its line
@@ -50,13 +60,10 @@ nx-scroller .bar.across {
 }
 
 /* The trough holds the knob and gives it the room it slides in. */
-nx-scroller .trough { flex: 1 1 auto; position: relative; min-height: 0; min-width: 0; }
+nx-scroller .trough { flex: 1 1 auto; position: relative; min-height: 0; min-width: 0; background: var(--trough); }
 
-/* As wide as the trough holds, which is as wide as an arrow button below it.
-   The two are the same raised part of one bar and a reader sees them together,
-   so a knob inset by a pixel reads as the trough leaking down both its sides
-   and as a knob that missed its own bar. Inset it was: measured at 19 against
-   the button's 21.5 on a desk at 125 per cent. */
+/* As wide as the trough holds, which is as wide as an arrow button below it:
+   the face's 16 px, as the original's knob and arrows are. */
 nx-scroller .knob {
   position: absolute;
   left: 0; right: 0;
@@ -87,11 +94,11 @@ nx-scroller .bar.across .knob {
 
 /* Both arrows sit at the far end of the bar, side by side, and they go away
    with the knob when there is nothing to scroll. */
-nx-scroller .arrows { flex: 0 0 auto; }
-nx-scroller .bar.across .arrows { display: flex; }
+nx-scroller .arrows { flex: 0 0 auto; display: flex; flex-direction: column; gap: var(--scroller-line); }
+nx-scroller .bar.across .arrows { flex-direction: row; }
 nx-scroller .step {
   width: 100%;
-  height: var(--scroller);
+  height: var(--scroller-face);
   display: grid;
   place-items: center;
   background: var(--light);
@@ -105,7 +112,7 @@ nx-scroller .step i { width: var(--arrow-size); height: var(--arrow-size); }
 nx-scroller .step.up i { background: var(--arrow-up); }
 nx-scroller .step.down i { background: var(--arrow-down); }
 
-nx-scroller .bar.across .step { width: var(--scroller); height: 100%; }
+nx-scroller .bar.across .step { width: var(--scroller-face); height: 100%; }
 nx-scroller .step.left i { background: var(--arrow-left); }
 nx-scroller .step.right i { background: var(--arrow-right); }
 

@@ -164,6 +164,22 @@
   --lamps-height: 22px;
 
   --row: 20px;           /* the menu raster, and the height of one entry */
+  /* A row of a selection list or of a browser's column, measured off Edit's
+     Open panel and the File Viewer: 15 px, the first ink of its words 3 px in
+     from the list's edge, which TeX Gyre Heros's side bearing of 1 px reaches
+     from an inset of 2. */
+  --list-row: 15px;
+  --list-inset: 2px;
+  /* A browser, measured off Edit's Open panel: its columns 4 px apart, each
+     titled in a sunken title 20 px tall with its edge, 2 px above its list,
+     the scroller along the foot 2 px under the lists, and the arrow on a
+     folder 7 by 7, its right edge 5 px from the list's: a row's inset and 3
+     more. */
+  --browser-gap: 4px;
+  --browser-title: 20px;
+  --browser-title-gap: 2px;
+  --branch-size: 7px;
+  --branch-gap: 3px;
   /* The black line round every window, panel, menu and pop-up list. */
   --frame-line: 1px;
   /* A title bar, measured off the running system: 19 rows of bar and 2 of
@@ -257,7 +273,13 @@
   --dock-width: 68px;    /* 64 of tile and the two-pixel bevel on each side */
   --resize-bar: 8px;     /* 1 shadow, 1 light, 6 face */
   --resize-end: 29px;    /* where the upright divider sits, from either end */
-  --scroller: 18px;      /* 16 of trough and the line on either side */
+  /* A scroller's bar, measured off the File Viewer and Edit's Open panel: a
+     face 16 px across that holds the trough, the knob and each arrow, a light
+     gray line round it and between its parts, and the black line against the
+     view, 19 px in all. */
+  --scroller: 19px;
+  --scroller-face: 16px;
+  --scroller-line: 1px;
 
   /* The floor every window shares. A window that needs more says so on itself,
      and the script reads it from there. */
@@ -329,6 +351,11 @@
   --arrow-right: url("parts/arrow-right.png");
   --radio: url("parts/radio.png");
   --radio-on: url("parts/radio-on.png");
+  /* The arrow a browser puts on a folder, on a plain row and on the chosen
+     one, which ../../design/controls.py cuts out of a grab of Edit's Open
+     panel. */
+  --branch: url("parts/branch.png");
+  --branch-chosen: url("parts/branch-chosen.png");
   /* The three edges below, which ../../design/edges.py draws in the grays
      at the top of this block. */
   --edge-sunken: url("parts/edge-sunken.svg");

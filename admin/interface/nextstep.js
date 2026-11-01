@@ -20,7 +20,8 @@
  *   switches                           the switch and the radio button, on the browser's own inputs
  *   field                              a text field, white, sunken and a line tall
  *   group                              a titled group, its name set into the groove round it
- *   list                               a selection list in NeXT's white, the chosen row turned around
+ *   list                               a selection list in NeXT's light gray, the chosen row white
+ *   browser                            a browser's titled columns and folder arrows, as the Open panel has them
  *   choices                            a row of raised cells, the chosen one white
  *   nx-slider                          a knob in a trough, moving between the steps it is given
  *   nx-chart                           a history of readings as columns of lamps, the newest on the right

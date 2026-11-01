@@ -21,7 +21,7 @@ Eleven tools do that work:
 | `makepng.py` | Draws the icon a PNG file wears on NeXT's own TIFF sheet, because NeXTSTEP has none for a format that came later. |
 | `boards.py` | Draws the four Raspberry Pi boards the Info window and Activity Monitor show. |
 | `edges.py` | Draws the sunken, the raised and the grooved edge in the grays `kit/base.css` declares. |
-| `controls.py` | Cuts NeXTSTEP's switch and radio button, off and on, a knob's dimple and the scroller's arrows out of the two grabs of Preferences in `grabs/`, into `../admin/web/parts/`. |
+| `controls.py` | Cuts NeXTSTEP's switch and radio button, off and on, a knob's dimple and the scroller's arrows out of the two grabs of Preferences in `grabs/`, and a browser's folder arrow on a plain and on a chosen row out of the grab of Edit's Open panel there, into `../admin/web/parts/`. |
 | `signs.py` | Draws the information sign and the warning triangle a notification wears beside the Workspace's stop sign. |
 | `mark.py` | Fetches the Previously mark, the icon of its tab and the pictures shown while the Pi starts and shuts down from the website, and writes the admin's copies into `../admin/web/parts/` and `../admin/packaging/`. |
 | `wordmark.py` | Draws the wordmark, the name as every place shows it as a mark, out of Bitcount Grid Single. |
