@@ -1235,7 +1235,17 @@ nx-ask .naming {
   padding: 14px;
   border-bottom: 1px solid var(--dark);
 }
-nx-ask .naming .icon { width: 48px; height: 48px; background-size: contain; }
+/* The icon at its own size, filling the well from its outer edge, and the
+   raised edge drawn over its outermost pixels: the figure's well is 48 by 48
+   with its edge, columns 9 to 56 and rows 32 to 79, the way a NeXTSTEP
+   button draws its bezel over its image. Fitted inside the edge instead, the
+   picture would be resampled to 46 pixels. */
+nx-ask .naming .icon {
+  width: var(--icon);
+  height: var(--icon);
+  background-size: var(--icon);
+  background-origin: border-box;
+}
 
 /* Bold, and larger than the sentences below it. The chapter states no size
    anywhere, so this is the figure measured: the name's capitals are 14 pixels
