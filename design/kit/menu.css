@@ -64,9 +64,9 @@ nx-menu-item {
   box-shadow: inset 0 calc(-1 * var(--frame-line)) 0 var(--black),
               inset 0 calc(-1 * var(--entry-shadow)) 0 var(--dark);
   /* The line is centered over the face rather than the whole entry, since the
-     shadow takes no room of its own, and lifted by --entry-cap-lift, so
+     shadow takes no room of its own, and lifted by --cap-lift, so
      centering it shortens the box by twice that at its foot. */
-  padding-bottom: calc(var(--entry-shadow) + 2 * var(--entry-cap-lift));
+  padding-bottom: calc(var(--entry-shadow) + 2 * var(--cap-lift));
   cursor: default;
 }
 nx-menu-item:last-child,

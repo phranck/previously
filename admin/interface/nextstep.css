@@ -202,12 +202,14 @@
      foot, dark gray with a frame line of black at the very bottom. */
   --entry-highlight: 1px;
   --entry-shadow: 2px;
-  /* How far a menu entry's line is lifted so its capitals, not its line, stand
-     in the middle of its face, as NeXTSTEP's do: 1 px, the distance TeX Gyre
-     Heros at the kit's size sets its capitals below its line's middle. */
-  --entry-cap-lift: 1px;
+  /* How far a menu entry's or a button's line is lifted so its capitals, not
+     its line, stand in the middle of its face, as NeXTSTEP's do: 1 px, the
+     distance TeX Gyre Heros at the kit's size sets its capitals below its
+     line's middle. */
+  --cap-lift: 1px;
   /* A button: its words 3 px from its edge above and below and 14 px either
-     side, moved 1 px right and down while it is pressed. */
+     side, lifted by --cap-lift, and moved 1 px right and down while it is
+     pressed. */
   --button-pad-block: 3px;
   --button-pad-inline: 14px;
   --button-press: 1px;
@@ -638,9 +640,9 @@ nx-menu-item {
   box-shadow: inset 0 calc(-1 * var(--frame-line)) 0 var(--black),
               inset 0 calc(-1 * var(--entry-shadow)) 0 var(--dark);
   /* The line is centered over the face rather than the whole entry, since the
-     shadow takes no room of its own, and lifted by --entry-cap-lift, so
+     shadow takes no room of its own, and lifted by --cap-lift, so
      centering it shortens the box by twice that at its foot. */
-  padding-bottom: calc(var(--entry-shadow) + 2 * var(--entry-cap-lift));
+  padding-bottom: calc(var(--entry-shadow) + 2 * var(--cap-lift));
   cursor: default;
 }
 nx-menu-item:last-child,
@@ -1565,18 +1567,24 @@ nx-field {
   background: var(--live);
 }
 
+/* The words' line lifted by --cap-lift from above and given back below, so
+   the capitals stand in the middle of the face and the button keeps its
+   height. */
 button {
   font: var(--text-size) var(--font);
   color: var(--black);
   background: var(--light);
-  padding: var(--button-pad-block) var(--button-pad-inline);
+  padding: calc(var(--button-pad-block) - var(--cap-lift)) var(--button-pad-inline)
+           calc(var(--button-pad-block) + var(--cap-lift));
   cursor: pointer;
 }
 /* Pressed, a button wears the sunken edge instead. */
 button:active {
   border-image: var(--sunken);
-  padding: calc(var(--button-pad-block) + var(--button-press)) calc(var(--button-pad-inline) - var(--button-press))
-           calc(var(--button-pad-block) - var(--button-press)) calc(var(--button-pad-inline) + var(--button-press));
+  padding: calc(var(--button-pad-block) - var(--cap-lift) + var(--button-press))
+           calc(var(--button-pad-inline) - var(--button-press))
+           calc(var(--button-pad-block) + var(--cap-lift) - var(--button-press))
+           calc(var(--button-pad-inline) + var(--button-press));
 }
 
 /* One that cannot be pressed, dimmed rather than taken away. The same gray a

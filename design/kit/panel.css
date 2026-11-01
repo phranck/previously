@@ -83,18 +83,24 @@ nx-field {
   background: var(--live);
 }
 
+/* The words' line lifted by --cap-lift from above and given back below, so
+   the capitals stand in the middle of the face and the button keeps its
+   height. */
 button {
   font: var(--text-size) var(--font);
   color: var(--black);
   background: var(--light);
-  padding: var(--button-pad-block) var(--button-pad-inline);
+  padding: calc(var(--button-pad-block) - var(--cap-lift)) var(--button-pad-inline)
+           calc(var(--button-pad-block) + var(--cap-lift));
   cursor: pointer;
 }
 /* Pressed, a button wears the sunken edge instead. */
 button:active {
   border-image: var(--sunken);
-  padding: calc(var(--button-pad-block) + var(--button-press)) calc(var(--button-pad-inline) - var(--button-press))
-           calc(var(--button-pad-block) - var(--button-press)) calc(var(--button-pad-inline) + var(--button-press));
+  padding: calc(var(--button-pad-block) - var(--cap-lift) + var(--button-press))
+           calc(var(--button-pad-inline) - var(--button-press))
+           calc(var(--button-pad-block) + var(--cap-lift) - var(--button-press))
+           calc(var(--button-pad-inline) + var(--button-press));
 }
 
 /* One that cannot be pressed, dimmed rather than taken away. The same gray a
