@@ -10,7 +10,7 @@ Two other drafts were tried and not taken up, one showing the back of the cube a
 
 The NeXTSTEP draft draws nothing itself but the boards the Info window wears, which NeXTSTEP has no picture of, the three edges its surfaces are built from, and the icon a PNG file wears. Its own mark is the Previously website's. Its icons are the original files out of a NeXTSTEP 3.3 disk image, and its window buttons and dock marks are cut from a screenshot of the running system, because NeXTSTEP drew those in PostScript and they exist as no file at all.
 
-Ten tools do that work:
+Eleven tools do that work:
 
 | Tool | What it does |
 |---|---|
@@ -24,6 +24,7 @@ Ten tools do that work:
 | `controls.py` | Cuts NeXTSTEP's switch and radio button, off and on, a knob's dimple and the scroller's arrows out of the two grabs of Preferences in `grabs/`, into `../admin/web/parts/`. |
 | `signs.py` | Draws the information sign and the warning triangle a notification wears beside the Workspace's stop sign. |
 | `mark.py` | Fetches the Previously mark, the icon of its tab and the pictures shown while the Pi starts and shuts down from the website, and writes the admin's copies into `../admin/web/parts/` and `../admin/packaging/`. |
+| `wordmark.py` | Draws the wordmark, the name as every place shows it as a mark, out of Bitcount Grid Single. |
 | `fonts.py` | Fetches TeX Gyre Heros, which the interface is set in, and Inconsolata, which code and the Terminal are set in, and writes them with their licenses into `../admin/web/fonts/`. |
 | `build.py` | Puts the kit together, writes the two files the admin serves, and bakes the pictures and those faces into the mockup as data URIs so it stays one file. |
 
@@ -107,6 +108,16 @@ The mark the About Previously panel shows is the website's, drawn by `site/logo.
 ```bash
 python3 mark.py
 python3 build.py
+```
+
+## The wordmark
+
+Wherever the name stands as a mark, it is "PREVIOUSLY" in capitals, in Google's [Bitcount Grid Single](https://fonts.google.com/specimen/Bitcount+Grid+Single), each letter at a weight of its own (#786). The face builds every letter from one round dot on a grid of 5 by 6, and its weight sets how large the dot is: at 400 it fills its cell, at 220 a little over half of it. The P stands at 400 and each next letter 20 lighter, down to 220 for the Y, so the word thins out from left to right. I and O are white and each letter further out is 10 darker out of 255.
+
+`wordmark.py` takes the face from Google's fonts repository at the commit it was measured at, checks it against its sum, and writes the ten letters as paths into `../admin/web/parts/wordmark.svg`, so nothing that shows the mark needs the face. The drawing is one unit to a dot, 59 by 6. The bare metal kernel draws it on its boot screen at 3 pixels to a dot, and the website takes it from `main` as it takes the boards. Run it again when the face or the run of weights changes:
+
+```bash
+python3 wordmark.py
 ```
 
 ## The kit
