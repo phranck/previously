@@ -136,6 +136,49 @@ def test_a_card_without_a_playback_stream_is_still_listed(tmp_path, monkeypatch)
     assert pi._sound() == {"card": "SomeMicrophone", "playing": False}
 
 
+#: /proc/asound/cards as next5 read on 28.10.2026 with the SoundBox plugged in.
+#: The id sits in brackets, the driver stands before the dash, and the full name
+#: after it. A second line per card carries the long name and is not the name.
+CARDS_NEXT5 = """\
+ 0 [vc4hdmi0       ]: vc4-hdmi - vc4-hdmi-0
+                      vc4-hdmi-0
+ 1 [vc4hdmi1       ]: vc4-hdmi - vc4-hdmi-1
+                      vc4-hdmi-1
+ 2 [mini           ]: USB-Audio - NeXT SoundBox mini
+                      NeXT SoundBox mini at usb-xhci-hcd.1-1, full speed
+"""
+
+
+def test_a_card_is_named_in_full_where_the_kernel_says_its_name(tmp_path, monkeypatch):
+    """The id file holds ALSA's short id, `mini`. The full name is on the
+    card's line in `cards`, matched by the id in brackets."""
+    make_card(tmp_path, 0, "vc4hdmi0", "closed")
+    make_card(tmp_path, 1, "vc4hdmi1", "closed")
+    make_card(tmp_path, 2, "mini", "state: RUNNING")
+    (tmp_path / "cards").write_text(CARDS_NEXT5)
+    monkeypatch.setattr(pi, "SOUND_CARDS", tmp_path)
+
+    assert pi._sound() == {"card": "NeXT SoundBox mini", "playing": True}
+
+
+def test_a_silent_card_is_named_in_full_as_well(tmp_path, monkeypatch):
+    make_card(tmp_path, 0, "vc4hdmi0", "closed")
+    make_card(tmp_path, 2, "mini", "closed")
+    (tmp_path / "cards").write_text(CARDS_NEXT5)
+    monkeypatch.setattr(pi, "SOUND_CARDS", tmp_path)
+
+    assert pi._sound() == {"card": "vc4-hdmi-0", "playing": False}
+
+
+def test_the_short_id_stays_where_the_full_name_is_missing(tmp_path, monkeypatch):
+    """A card the `cards` file does not list, or no `cards` file at all."""
+    make_card(tmp_path, 0, "UACDemoV10", "closed")
+    (tmp_path / "cards").write_text(CARDS_NEXT5)
+    monkeypatch.setattr(pi, "SOUND_CARDS", tmp_path)
+
+    assert pi._sound() == {"card": "UACDemoV10", "playing": False}
+
+
 def test_no_cards_at_all(tmp_path, monkeypatch):
     monkeypatch.setattr(pi, "SOUND_CARDS", tmp_path)
     assert pi._sound() is None
