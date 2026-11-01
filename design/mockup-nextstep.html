@@ -277,6 +277,9 @@
   --smallest-knob: 16px;
   --slider-knob: 22px;
   --slider-gap: 8px;
+  /* The slider's trough, its edge included, and the line of the unit beside
+     it: 18 px. */
+  --slider-height: 18px;
   --tick-gap: 2px;
   --tick-line: 1px;
   --tick-length: 3px;
@@ -1968,7 +1971,7 @@ nx-slider .trough {
      it `cqw` would measure whatever container stands further out, and the knob
      would run off the end. */
   container-type: inline-size;
-  height: var(--scroller);
+  height: var(--slider-height);
   border: var(--edge-border) solid;
   border-image: var(--sunken);
   background: var(--trough);
@@ -2066,7 +2069,7 @@ nx-slider:focus-visible .trough { outline: var(--focus-ring) solid var(--black);
    the two sit level. */
 nx-slider .unit {
   font-size: var(--status-size);
-  line-height: var(--scroller);
+  line-height: var(--slider-height);
   color: var(--dark);
 }
 

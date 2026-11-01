@@ -267,6 +267,9 @@
   --smallest-knob: 16px;
   --slider-knob: 22px;
   --slider-gap: 8px;
+  /* The slider's trough, its edge included, and the line of the unit beside
+     it: 18 px. */
+  --slider-height: 18px;
   --tick-gap: 2px;
   --tick-line: 1px;
   --tick-length: 3px;
