@@ -103,6 +103,9 @@ jobs:
             echo "The image is $size bytes, and a release takes no file of 2 GiB." >&2
             exit 1
           fi
+          # The runner's image ships package lists that are not current, so the index is
+          # refreshed before the install, as the image job does.
+          sudo apt-get update -qq
           sudo apt-get install -y -qq librsvg2-bin
           python3 image/os_list.py "$image" --into admin/packaging/build/imager
 
