@@ -833,6 +833,9 @@ def write_control(into):
     """Writes DEBIAN/control and the four scripts, and makes them runnable."""
     debian = into / "DEBIAN"
     debian.mkdir(parents=True, exist_ok=True)
+    # The umask of the runner decides the mode of a new directory, and dpkg-deb
+    # refuses one outside 0755 to 0775.
+    debian.chmod(0o755)
 
     kilobytes = sum(path.stat().st_size for path in into.rglob("*")
                     if path.is_file()) // 1024
