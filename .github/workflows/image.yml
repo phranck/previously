@@ -93,10 +93,9 @@ jobs:
           # two gigabytes larger without a word.
           sed -i 's/du -x --apparent-size -s/du -x -s/' "$pigen/export-image/prerun.sh"
           grep -q 'du -x -s "${EXPORT_ROOTFS_DIR}"' "$pigen/export-image/prerun.sh"
-          # pi-gen compresses the image with one xz thread per core, and each thread holds its own
-          # buffer. On the server's runner that exhausted the memory of the VM, and the kernel killed
-          # xz (exit 137). Two threads hold what the VM has room for. The check stops a pi-gen that
-          # reads otherwise from compressing with all of its cores.
+          # pi-gen runs xz with one thread per core. On the 8-CPU, 3.9 GiB VM of the Mac server, the
+          # kernel kills xz at --threads 0 (exit 137), so the image is compressed with two threads.
+          # The check fails the build if pi-gen's line changes and this sed no longer matches it.
           sed -i 's/xz --compress --force --threads 0 --memlimit-compress=50%/xz --compress --force --threads 2 --memlimit-compress=50%/' "$pigen/export-image/05-finalise/01-run.sh"
           grep -q -- '--threads 2 --memlimit-compress=50%' "$pigen/export-image/05-finalise/01-run.sh"
           { cat image/config; printf 'STAGE_LIST="stage0 stage1 stage2 %s"\n' "$stage"; } \
