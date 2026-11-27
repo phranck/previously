@@ -8,6 +8,7 @@
 
 import { t } from "../strings.js";
 import { ask } from "./service.js";
+import { mayPoll, whenSignedIn } from "./session.js";
 import { theWindow } from "./page.js";
 import { released, sized, when } from "./words.js";
 
@@ -18,7 +19,9 @@ import { released, sized, when } from "./words.js";
 const NOTIFICATIONS = "/api/notifications";
 
 /** How often to ask. A card filling up or a board getting hot changes over
- *  minutes, and the answer takes the service three forks to give. */
+ *  minutes. The Linux service also runs `dpkg-query` for every answer
+ *  (`admin/previously/notifications.py`), while the kernel's admin answers
+ *  from the board's readings (`interface/admin-board/pi_routes.cpp`). */
 const POLL_MS = 30000;
 
 /** Where this browser keeps the notifications somebody closed, as each one's
@@ -284,7 +287,10 @@ function wireTheNotifications() {
 
   applyTheNotificationSettings();
   refreshTheNotifications();
-  setInterval(refreshTheNotifications, POLL_MS);
+  whenSignedIn(refreshTheNotifications);
+  setInterval(() => {
+    if (mayPoll()) refreshTheNotifications();
+  }, POLL_MS);
 }
 
 export {

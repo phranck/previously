@@ -1,6 +1,6 @@
-"""The switch and the radio button are what design/controls.py cuts.
+"""Every control is what design/controls.py cuts, in NeXTSTEP's four grays.
 
-They come out of two grabs of the running system, and a picture edited by hand
+They come out of grabs of the running system, and a picture edited by hand
 is a change the next run throws away without saying so. This is what says so.
 """
 
@@ -24,10 +24,20 @@ def controls():
     return module
 
 
-@pytest.mark.parametrize("name", ["switch", "switch-on", "radio", "radio-on"])
-def test_each_control_is_what_the_cutter_cuts(controls, name):
-    served = Image.open(controls.path(name)).convert("RGB")
+def test_each_control_is_what_the_cutter_cuts(controls):
+    stale = []
+    for name in controls.CONTROLS:
+        served = Image.open(controls.path(name)).convert("RGB")
+        cut = controls.cut(name)
+        if served.size != cut.size or ImageChops.difference(served, cut).getbbox() is not None:
+            stale.append(name)
 
-    assert served.size == (15, 15)
-    assert ImageChops.difference(served, controls.cut(name)).getbbox() is None, \
-        "run design/controls.py"
+    assert stale == [], "run design/controls.py"
+
+
+def test_every_control_is_in_the_four_grays(controls):
+    grays = set(controls.four_grays())
+    off = [name for name in controls.CONTROLS
+           if not set(Image.open(controls.path(name)).convert("RGB").get_flattened_data()) <= grays]
+
+    assert off == []

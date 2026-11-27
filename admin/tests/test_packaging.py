@@ -9,6 +9,7 @@ was looking at. Nothing else here can catch that.
 """
 
 import importlib.util
+import os
 import pathlib
 import re
 import shutil
@@ -1047,6 +1048,19 @@ def test_sshd_reads_the_drop_in_when_it_comes_and_when_it_goes(build, tmp_path):
     removing = re.search(r'^if \[ "\$1" = remove \]; then\n(.*?)^fi$', postrm, re.M | re.S)
     assert removing and reloaded in removing.group(1)
     assert "/" + build.SSHD_DROP_IN not in conffiles.splitlines()
+
+
+def test_the_control_directory_is_0755_whatever_the_umask(build, tmp_path):
+    """dpkg-deb refuses a DEBIAN directory that is not between 0755 and 0775. A
+    runner whose umask is 000 makes a new directory 0777, so the build sets the
+    mode itself rather than inheriting it."""
+    previous = os.umask(0o000)
+    try:
+        build.write_control(tmp_path / "tree")
+    finally:
+        os.umask(previous)
+
+    assert (tmp_path / "tree" / "DEBIAN").stat().st_mode & 0o777 == 0o755
 
 
 # -- which build a package is --------------------------------------------

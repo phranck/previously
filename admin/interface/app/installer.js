@@ -9,14 +9,23 @@
  * request, and a program running as root does it and says how far it has got.
  * So what is drawn here comes from the Pi on every look, and a reload shows
  * the same thing a moment later.
+ *
+ * Asking for something is a POST to /api/setup, which takes the jobs the
+ * backend names (`capabilities.js`). A button whose job it does not name is
+ * not there and sends nothing, while the list of systems, the copies and
+ * starting a system that is on the card stay, because they stand on routes
+ * of their own.
  */
 
 import { t } from "../strings.js";
+import { Capability, SetupJob, heardCapabilities, offers, takes, whenCapabilitiesChange } from "./capabilities.js";
 import { fillWithChoices } from "./fittings.js";
 import { activateTheSystem, fetchTheSystem, forgetTheSystem, installTheEmulator, removeTheEmulator, updateTheEmulator } from "./jobs.js";
 import { wasTaken } from "./outcome.js";
 import { byId, explain, show, theWindow } from "./page.js";
+import { fillTheTrough, howFar } from "./progress.js";
 import { ask, tell } from "./service.js";
+import { isSignedOut, mayPoll } from "./session.js";
 import { Needs, helperIs, hold, holdTheControls } from "./system.js";
 import { say, sized } from "./words.js";
 
@@ -29,13 +38,16 @@ import { say, sized } from "./words.js";
  *  comes back from asking is what the window shows anyway. */
 const SETUP = "/api/setup";
 
-/** What the service may be asked to do, by the name it takes. */
-const Install = /** @type {const} */ ({
-  Emulator: "install",
-  Newest: "update",
-  Away: "remove",
-  Fetch: "fetch",
-  Forget: "forget",
+/** The buttons whose press asks the service for one of SetupJob, by their
+ *  id, with the job each asks for: the emulator's Install, Update and Remove,
+ *  and a system's Download and Remove. Activate is not among them, because
+ *  starting a system is POST /api/disk, which every backend has. */
+const REQUEST_BUTTONS = Object.freeze({
+  "installer-install": SetupJob.Emulator,
+  "installer-update": SetupJob.Newest,
+  "installer-remove": SetupJob.Away,
+  "installer-fetch": SetupJob.Fetch,
+  "installer-forget": SetupJob.Forget,
 });
 
 /** How often the Installer looks. Faster than the desk's own poll, because a
@@ -109,7 +121,12 @@ let refusedWith = "";
  * lets an unpack stop half way through a disk image.
  */
 async function refreshTheInstaller() {
-  drawTheInstaller(await ask(SETUP));
+  const state = await ask(SETUP);
+  /* Taken in where the answer arrives rather than where it is drawn, because
+     a window drawn again from what it kept would otherwise repeat an older
+     word over a newer status. */
+  if (state !== null) heardCapabilities(state);
+  drawTheInstaller(state);
 }
 
 /**
@@ -120,8 +137,9 @@ async function refreshTheInstaller() {
 function drawTheInstaller(state) {
   if (state === null) {
     /* Whether the service answers is the system's to say, from the status it
-       asks for; one answer missing here is not a job of the helper's. */
-    show("installer-caption", t("info.no-contact"));
+       asks for; one answer missing here is not a job of the helper's. One kept
+       behind the password says so, as the info window does. */
+    show("installer-caption", t(isSignedOut() ? "info.signed-out" : "info.no-contact"));
     return;
   }
   setupState = state;
@@ -182,8 +200,10 @@ function emulatorLine(emulator) {
  * A line per button, so that what each one does is read rather than guessed.
  * @param {EmulatorPackage | null | undefined} emulator - What the service says
  *   about it.
- * @returns {string} The lines, one per button that is there, parted by
- *   newlines, which the stylesheet keeps.
+ * @returns {string} The lines, one per button of the emulator's that is
+ *   there, parted by newlines, which the stylesheet keeps; the one sentence
+ *   saying that this machine takes no installation requests where it has none
+ *   of the buttons; nothing where it has some, but none of the emulator's.
  *
  * Update is left out entirely where the archive has nothing newer, because a
  * button that would bring the same version is a button that does nothing. Its
@@ -191,13 +211,14 @@ function emulatorLine(emulator) {
  * somebody would press it.
  */
 function whatTheButtonsDo(emulator) {
-  if (!emulator?.here) return t("installer.emulator.what.install");
+  if (!offers(Capability.Setup)) return t("installer.no-requests");
+  if (!emulator?.here) return takes(SetupJob.Emulator) ? t("installer.emulator.what.install") : "";
   /* Nothing at all about updating where there is nothing newer, because the
      button is not there either. A sentence explaining a button nobody can see
      is a sentence about nothing. */
   return [
-    t("installer.emulator.what.remove"),
-    emulator.newer
+    takes(SetupJob.Away) ? t("installer.emulator.what.remove") : "",
+    emulator.newer && takes(SetupJob.Newest)
       ? t("installer.emulator.what.update", { version: emulator.newest })
       : "",
   ].filter(Boolean).join("\n");
@@ -212,7 +233,10 @@ function drawTheSystems(systems) {
   byId("installer-systems").replaceChildren(
     ...systems.map((system) => {
       const row = document.createElement("div");
-      row.className = "system";
+      row.className = "option system";
+      /* So the keyboard stays on its system when the list is drawn again,
+         which it is twice a second while the window is open. */
+      row.setAttribute("value", system.identifier);
       row.toggleAttribute("chosen", system.identifier === chosenSystem);
 
       /* Whether it is already here, as a mark rather than as a word: NeXT's
@@ -302,27 +326,10 @@ function drawWhatIsBeingInstalled(progress) {
 
   const step = t(`setup.step.${progress.step}`);
   if (running) {
+    /* The step's name above, and how far it has got below and in the bar. */
     show("installer-caption", step);
-    /* Which step of how many, and then what that step is doing at this moment
-       and how much of how much. One step can fetch, unpack and then move, and
-       a bar on its own says none of that. */
-    show("installer-note", [
-      t("installer.step", { done: progress.done, of: progress.of }),
-      progress.part
-        ? t(`installer.doing.${progress.part.doing}`, {
-            done: sized(progress.part.done, true),
-            of: sized(progress.part.of, true),
-          })
-        : "",
-    ].filter(Boolean).join(" "));
-    /* Two measures in one bar: which step of how many, and how far through a
-       step that knows. A download and an unpack are the only ones that know,
-       and they are the ones that take the minutes. */
-    const through = progress.part?.of
-      ? progress.part.done / progress.part.of : 0;
-    const done = (progress.done - 1 + Math.min(1, through)) / progress.of;
-    byId("installer-fill").style.width =
-      `${Math.round(done * 100)}%`;
+    show("installer-note", howFar(progress));
+    fillTheTrough(byId("installer-fill"), progress);
     return;
   }
 
@@ -363,13 +370,36 @@ function drawWhatIsBeingInstalled(progress) {
  *   system's state rather than to this window's buttons alone.
  */
 function allowInstalling(allowed) {
-  /* Not there at all where the archive has nothing newer, because a button
-     that would bring the version that is already here is a button that does
-     nothing. */
-  byId("installer-update").hidden =
-    !setupState?.emulator?.newer;
+  offerTheRequests();
   helperIs("installer", !allowed);
   holdTheControls();
+}
+
+/**
+ * Shows each button that asks for something where the backend takes its job,
+ * and takes it away where it does not.
+ *
+ * Away rather than disabled, because a button that can never work on this
+ * machine is not one waiting for its moment. Update is not there either where
+ * the archive has nothing newer, because a button that would bring the
+ * version that is already here is a button that does nothing.
+ */
+function offerTheRequests() {
+  for (const [id, job] of Object.entries(REQUEST_BUTTONS)) byId(id).hidden = !takes(job);
+  byId("installer-update").hidden = !takes(SetupJob.Newest) || !setupState?.emulator?.newer;
+}
+
+/**
+ * What a button that asks for something needs on top of the system's state.
+ * @param {import("./capabilities.js").SetupJobName} job - The job it asks
+ *   for, one of SetupJob.
+ * @param {() => boolean} own - What the button itself asks, such as an
+ *   emulator that is not here before it can be installed.
+ * @returns {() => boolean} That, and a backend that takes the job, read
+ *   every time the controls are drawn.
+ */
+function asking(job, own) {
+  return () => takes(job) && own();
 }
 
 /** Whether the emulator is on this machine, as the last answer said. */
@@ -384,16 +414,17 @@ function theChosenSystem() {
 }
 
 /** Puts the six buttons under the system's state, each with what it asks on
- *  top of that. */
+ *  top of that, and the five that ask the service for something under a
+ *  backend that takes their job as well. */
 function holdTheButtons() {
-  hold("#installer-install", Needs.Quiet, () => !emulatorIsHere());
-  hold("#installer-remove", Needs.Quiet, emulatorIsHere);
-  hold("#installer-update", Needs.Quiet, emulatorIsHere);
-  hold("#installer-fetch", Needs.Quiet, () => {
+  hold("#installer-install", Needs.Quiet, asking(SetupJob.Emulator, () => !emulatorIsHere()));
+  hold("#installer-remove", Needs.Quiet, asking(SetupJob.Away, emulatorIsHere));
+  hold("#installer-update", Needs.Quiet, asking(SetupJob.Newest, emulatorIsHere));
+  hold("#installer-fetch", Needs.Quiet, asking(SetupJob.Fetch, () => {
     const chosen = theChosenSystem();
     return Boolean(chosen && !chosen.here);
-  });
-  hold("#installer-forget", Needs.Quiet, () => Boolean(theChosenSystem()?.here));
+  }));
+  hold("#installer-forget", Needs.Quiet, asking(SetupJob.Forget, () => Boolean(theChosenSystem()?.here)));
   /* A system that is not on the card cannot be started, and neither can the
      one the machine is already running. */
   hold("#installer-activate", Needs.Quiet,
@@ -405,14 +436,16 @@ function holdTheButtons() {
 
 /**
  * Asks the service to install, update, remove or fetch something.
- * @param {string} job - One of Install.
+ * @param {import("./capabilities.js").SetupJobName} job - One of SetupJob.
  * @param {string} [system] - Which system, where the job needs one.
  *
  * Nothing waits for it to finish: the work takes minutes and happens on the Pi,
  * so what comes back is whether the request was taken, and the window follows
- * it from there.
+ * it from there. Nothing is sent at all to a backend that does not take the
+ * job, whatever asked.
  */
 async function askTheInstaller(job, system) {
+  if (!takes(job)) return;
   waitingForTheHelper = true;
   theRunBefore = setupState?.progress?.started_at ?? null;
   askedAt = Date.now();
@@ -435,6 +468,7 @@ async function askTheInstaller(job, system) {
   whilstWaiting = say(answer);
   if (!wasTaken(answer)) refusedWith = whilstWaiting;
   show("installer-note", whilstWaiting);
+  if ("systems" in answer) heardCapabilities(answer);
   drawTheInstaller("systems" in answer ? answer : setupState);
   refreshTheInstaller();
 }
@@ -456,6 +490,14 @@ function wireTheInstaller() {
      next poll would stand empty for a moment first. */
   window_.addEventListener("nx-open", refreshTheInstaller);
 
+  /* Whether the backend takes requests arrives with the status as well, and
+     the buttons and the sentence about them follow it at once. */
+  whenCapabilitiesChange(() => {
+    if (setupState) return drawTheInstaller(setupState);
+    offerTheRequests();
+    holdTheControls();
+  });
+
   /* While the window is open, or while something is being installed with it
      closed: a run takes minutes and goes on whether anybody is watching, and
      what is on the screen when somebody comes back has to be true.
@@ -467,6 +509,7 @@ function wireTheInstaller() {
      all. */
   let ticks = 0;
   setInterval(() => {
+    if (!mayPoll()) return;
     ticks += 1;
     const busy = waitingForTheHelper
       || (setupState?.progress && setupState.progress.finished_at === null);
@@ -479,7 +522,6 @@ function wireTheInstaller() {
 
 export {
   SETUP,
-  Install,
   setupState,
   chosenSystem,
   refreshTheInstaller,

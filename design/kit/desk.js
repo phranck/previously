@@ -78,13 +78,13 @@ function setDeskScale(scale) {
 }
 
 /**
- * Brings any window that is off the desk back onto it, and makes any that is
+ * Brings any window that is off the desk back onto it, as far as
+ * `heldOnTheDesk()` holds a window carried there, and makes any that is
  * larger than the desk as large as the desk, starting at its edge, which is
  * what keeps its resize bar where a pointer can reach it. A fixed window has
  * no bar and keeps its size.
  */
 function gatherWindows() {
-  const room = deskRoom();
   for (const window_ of document.querySelectorAll("nx-window")) {
     if (window_.hidden) continue;
     let changed = false;
@@ -101,8 +101,7 @@ function gatherWindows() {
         changed = true;
       }
     }
-    const left = Math.min(window_.offsetLeft, Math.max(0, room.width - 90));
-    const top = Math.min(window_.offsetTop, Math.max(0, room.height - 40));
+    const { left, top } = heldOnTheDesk(window_.offsetLeft, window_.offsetTop);
     if (left !== window_.offsetLeft || top !== window_.offsetTop) {
       window_.style.left = left + "px";
       window_.style.top = top + "px";
@@ -215,6 +214,21 @@ function showArt(el, name) {
   el.style.backgroundImage = "var(--" + name + ")";
 }
 
+
+/**
+ * Puts a picture from an address where an icon would be, whole and centered.
+ * @param {HTMLElement} el - What carries it.
+ * @param {string} address - Where the picture is: a path on this host or a
+ *   data address.
+ *
+ * Written as a CSS string, so a quote or a backslash in the address is a
+ * character of it rather than the end of it.
+ */
+function showPicture(el, address) {
+  el.style.backgroundImage = "url(" + JSON.stringify(address) + ")";
+  el.classList.add("picture");
+}
+
 /**
  * Runs a pointer gesture and reports the result when it ends.
  * @template Start
@@ -280,6 +294,33 @@ function gesture(handle, onMove, onStart, onEnd) {
   });
 }
 
+/** How much of something carried about the desk stays on it across, at the
+ *  least, in the desk's pixels: enough of a window's or the menu's title bar
+ *  left of the right edge to take hold of again, and to keep it from going
+ *  wholly behind the dock. */
+const HELD_ACROSS_PX = 90;
+
+/** How much stays on the desk down, at the least: above the bottom edge, a
+ *  little more than a title bar's 21 pixels, so the bar a window is carried
+ *  by stays whole on the screen. */
+const HELD_DOWN_PX = 24;
+
+/**
+ * Where something carried about the desk may stand, which is where the
+ * pointer, the keyboard and a page that loads all hold a window and the menu.
+ * @param {number} left - Where its left edge would go, in the desk's pixels.
+ * @param {number} top - Where its top edge would go.
+ * @returns {{left: number, top: number}} The same, never past the top or left
+ *   edge, and with `HELD_ACROSS_PX` and `HELD_DOWN_PX` of it still on the desk.
+ */
+function heldOnTheDesk(left, top) {
+  const room = deskRoom();
+  return {
+    left: Math.max(0, Math.min(left, room.width - HELD_ACROSS_PX)),
+    top: Math.max(0, Math.min(top, room.height - HELD_DOWN_PX)),
+  };
+}
+
 /**
  * Moves an element by its handle, and settles it where it was let go.
  *
@@ -297,10 +338,9 @@ function gesture(handle, onMove, onStart, onEnd) {
 function draggable(element, handle, { onGrab, onSettled } = {}) {
   gesture(handle,
     (point, start) => {
-      /* Never past the top or left edge, and never wholly behind the dock. */
-      const room = deskRoom();
-      start.left = Math.max(0, Math.min(point.x - start.grabX, room.width - 90));
-      start.top = Math.max(0, Math.min(point.y - start.grabY, room.height - 24));
+      const held = heldOnTheDesk(point.x - start.grabX, point.y - start.grabY);
+      start.left = held.left;
+      start.top = held.top;
       element.style.transform =
         `translate(${start.left - start.fromLeft}px, ${start.top - start.fromTop}px)`;
     },
@@ -351,10 +391,11 @@ addEventListener("selectstart", (event) => {
 /* --- the letters beside the menu entries ---------------------------------
 
    NeXTSTEP drew those for Command key shortcuts. Command and Control both
-   belong to the browser here, so the letter acts on its own, and three
+   belong to the browser here, so the letter acts on its own, and four
    conditions keep that from being a nuisance: nothing held down, nothing being
-   typed into, and no panel up, because a panel has a keyboard of its own and
-   two answers to give with it.
+   typed into, no panel up, because a panel has a keyboard of its own and two
+   answers to give with it, and no context menu or pop-up list holding the
+   keyboard, because a key pressed there is meant for the column in front.
 
    A context menu is left out. Its entries act on whatever was right clicked,
    and a key press has nothing under the pointer.
@@ -369,6 +410,7 @@ addEventListener("keydown", (event) => {
   const focused = document.activeElement;
   if (focused?.matches("input, textarea, select")
       || (focused instanceof HTMLElement && focused.isContentEditable)) return;
+  if (focused?.closest("nx-menu[context], .popup-list")) return;
 
   const pressed = event.key.toLowerCase();
   const item = [...document.querySelectorAll(

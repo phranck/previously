@@ -23,13 +23,15 @@ KEY = base64.b64encode(b"0123456789abcdef").decode("ascii")
 
 
 @pytest.fixture
-def service(tmp_path, readable_config):
+def service(tmp_path, readable_config, terminal_helper):
     """A running service, and a session it would accept anywhere else.
 
     Carried into the tests so they can offer it here and watch it make no
     difference: this route is the one place in the service where what decides
-    is sshd rather than anything of ours.
+    is sshd rather than anything of ours. Its terminals come from the run's
+    one helper, which the service does not close.
     """
+    server.Handler.terminal_helper = terminal_helper
     server.Handler.settings = settings_for(tmp_path)
     server.Handler.password = Password(tmp_path / "password")
     server.Handler.sessions = Sessions()

@@ -3,11 +3,16 @@
 import { NxAsk } from "../nextstep.js";
 import { t } from "../strings.js";
 import { byId } from "./page.js";
-import { ask, send } from "./service.js";
-import { Art } from "./words.js";
+import { Status, ask, isForWantOfThePassword, reasonOf, send } from "./service.js";
+import { Art, say } from "./words.js";
 
 /** @typedef {import("../nextstep.js").Question} Question */
 /** @typedef {import("../answers.js").SessionAnswer} SessionAnswer */
+/** @typedef {import("../answers.js").Said} Said */
+
+/** What the kernel's admin names a claim that did not bring the code its
+ *  screen shows, or brought another one. */
+const CLAIM_CODE_REFUSED = "claim.code-refused";
 
 /**
  * The one word and the one assumption every panel needs, put in front of what
@@ -80,9 +85,50 @@ function linesOf(parts) {
 async function askForPassword(why) {
   const state = await ask("/api/session");
   if (state === null) return false;
-  if (!state.claimed) return chooseThePassword(why ?? "", "ask.password.unclaimed", state);
   if (state.signed_in) return chooseThePassword(why ?? "", "ask.password.change", state);
-  return signIn(why);
+  return claimOrSignIn(why, state);
+}
+
+/**
+ * Asks for a session, for something the service refused without one.
+ * @param {string} why - A first line saying what prompted it.
+ * @returns {Promise<boolean>} Whether a session exists now.
+ *
+ * Unlike `askForPassword` it never offers a new password. The refusal is the
+ * service's word that this request carried no session, whatever
+ * `GET /api/session` says a moment later, so the panel asks for the password
+ * even then. Taking `signed_in` at its word instead would read again into the
+ * same refusal, which is the loop this exists to prevent.
+ */
+async function askForASession(why) {
+  const state = await ask("/api/session");
+  if (state === null) return false;
+  return claimOrSignIn(why, state);
+}
+
+/**
+ * Asks for a password to set on a machine nobody has claimed, and for the one
+ * it has otherwise.
+ * @param {string | undefined} why - A first line saying what prompted it.
+ * @param {SessionAnswer} state - What /api/session answered.
+ * @returns {Promise<boolean>} Whether a session exists now.
+ */
+function claimOrSignIn(why, state) {
+  return state.claimed ? signIn(why)
+    : chooseThePassword(why ?? "", "ask.password.unclaimed", state);
+}
+
+/**
+ * The sentence for what the service refused with, where it names a reason.
+ * @param {Response} answer - What the service answered.
+ * @param {string} otherwise - What to say where it names none, as the Python
+ *   service refuses.
+ * @returns {Promise<string>} The catalog's sentence for the reason, or
+ *   `otherwise`.
+ */
+async function complaintFor(answer, otherwise) {
+  const reason = await reasonOf(answer);
+  return reason ? say(/** @type {Said} */ ({ reason })) : otherwise;
 }
 
 /**
@@ -109,9 +155,33 @@ async function signIn(why) {
     if (answer === null) return false;
     if (answer.ok) return true;
     /* A service that has been asked too often says so, because the next
-       attempt will fail however right it is. */
-    complaint = t(answer.status === 429 ? "ask.password.too-often" : "ask.password.wrong");
+       attempt will fail however right it is. Anything else that is not a
+       wrong password, such as a locked password file, is said as the service
+       names it. */
+    if (answer.status === Status.Forbidden) complaint = t("ask.password.wrong");
+    else if (answer.status === Status.TooManyRequests) complaint = t("ask.password.too-often");
+    else complaint = await complaintFor(answer, t("ask.password.wrong"));
   }
+}
+
+/**
+ * Asks for the one-time code a machine nobody has claimed shows on its screen.
+ * @param {string} complaint - A first line saying why it is asked again, or
+ *   empty the first time.
+ * @returns {Promise<string|null>} What was typed, or null where the panel was
+ *   dismissed.
+ *
+ * Shown as typed rather than hidden: it stands on the Pi's screen for anybody
+ * in the room, and it is good for one claim.
+ */
+function askForTheCode(complaint) {
+  return askPanelFor({
+    name: t("ask.password.title"),
+    text: linesOf([complaint, t("ask.password.code")]),
+    icon: Art.Computer,
+    confirm: t("button.use"),
+    dangerous: false,
+  });
 }
 
 /**
@@ -124,9 +194,17 @@ async function signIn(why) {
  *   short a password may be. Read from the service rather than stated here,
  *   so the rule lives where it is enforced.
  * @returns {Promise<boolean>} Whether one was set.
+ *
+ * The kernel's admin claims a machine only with the code its screen shows
+ * (P132), and the Python service knows no code. So the password goes alone
+ * first, and the code is asked for where the service refuses for want of it,
+ * then sent with the same password on every try after that.
  */
 async function chooseThePassword(why, what, state) {
   let complaint = why;
+  /** The code the screen shows, once somebody has typed it, null before.
+   *  @type {string | null} */
+  let code = null;
 
   for (;;) {
     const typed = await askPanelFor({
@@ -140,14 +218,25 @@ async function chooseThePassword(why, what, state) {
     });
     if (typed === null) return false;
 
-    const answer = await send("/api/password", { password: typed });
+    let answer = await send("/api/password", code === null
+      ? { password: typed } : { password: typed, code });
     if (answer === null) return false;
+    let reason = await reasonOf(answer);
+    while (reason === CLAIM_CODE_REFUSED) {
+      /* The first time it is simply asked for. After that the code given was
+         not the one on the screen. */
+      code = await askForTheCode(code === null ? "" : t("told.claim.code-refused"));
+      if (code === null) return false;
+      answer = await send("/api/password", { password: typed, code });
+      if (answer === null) return false;
+      reason = await reasonOf(answer);
+    }
     if (answer.ok) return true;
     /* Somebody else claimed this machine while the panel stood open, so what
        is due now is the password they chose rather than one of ours. */
-    if (answer.status === 403) return signIn(t("ask.password.needed"));
-    complaint = answer.status === 400 ? tooShortOrTooLong(typed, state)
-      : t("ask.password.not-kept");
+    if (isForWantOfThePassword(answer, reason)) return signIn(t("ask.password.needed"));
+    complaint = answer.status === Status.BadRequest ? tooShortOrTooLong(typed, state)
+      : await complaintFor(answer, t("ask.password.not-kept"));
   }
 }
 
@@ -171,6 +260,7 @@ export {
   askPanel,
   askPanelFor,
   askForPassword,
+  askForASession,
   linesOf,
   tooShortOrTooLong,
 };

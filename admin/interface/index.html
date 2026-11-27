@@ -56,6 +56,7 @@
        tables recommend only for Miniaturize Window, a command this desk does
        not have. -->
   <nx-menu-item opens="activity" data-t-key="menu.activity-monitor.key" data-t="app.activity-monitor"></nx-menu-item>
+  <nx-menu-item opens="log" data-t-key="menu.log.key" data-t="app.log"></nx-menu-item>
   <nx-menu-item opens="preferences" data-t-key="menu.preferences.key" data-t="app.preferences"></nx-menu-item>
   <nx-menu-item name="password" data-t-key="menu.password.key" data-t="menu.password"></nx-menu-item>
 
@@ -242,13 +243,35 @@
   <div class="readings">
     <nx-row><label data-t="pi.memory"></label><nx-leds id="activity-memory"></nx-leds></nx-row>
     <!-- The load and what the emulator costs, each as a history of columns
-         of lamps with the figures under it. -->
+         of lamps with the figures under it. The load says under its figures
+         what they add up, because "Load" alone reads as a share of the whole
+         board and the emulator's one busy core then looks like a fault. -->
     <nx-row class="charted"><label data-t="activity.load"></label>
-      <div class="charted-reading"><nx-chart id="activity-load-chart"></nx-chart><span class="figure" id="activity-load">&mdash;</span></div></nx-row>
+      <div class="charted-reading"><nx-chart id="activity-load-chart"></nx-chart><span class="figure" id="activity-load">&mdash;</span>
+        <p class="note" data-t="activity.load.about"></p></div></nx-row>
     <nx-row class="charted"><label data-t="pi.emulator"></label>
       <div class="charted-reading"><nx-chart id="activity-emulator-chart"></nx-chart><span class="figure" id="activity-emulator">&mdash;</span></div></nx-row>
   </div>
   <p class="note" id="activity-note"></p>
+</nx-window>
+
+<!-- The kernel's log: the current one, and the older one it moved aside at its
+     size limit. Read when the window opens and when one of the two is chosen,
+     and never while the window is closed. Which of them is chosen is shown by
+     the cell that is `chosen`. An older log that is not on the card yet is
+     said where its lines would stand, and the note under it then says that
+     the window writes none. -->
+<nx-window name="log" data-t-title="app.log" x="180" y="60" w="560" h="380" min-w="340" min-h="240" closed>
+  <div class="choices subjects log-choices" choosing="page">
+    <div class="choice" id="log-current" chosen><div class="choice-name" data-t="log.current"></div></div>
+    <div class="choice" id="log-older"><div class="choice-name" data-t="log.older"></div></div>
+  </div>
+  <nx-scroller>
+    <pre class="log-text" id="log-text"></pre>
+  </nx-scroller>
+  <p class="note" id="log-note"></p>
+  <p class="note" id="log-explain" data-t="log.explain"></p>
+  <p class="note" id="log-absent-note" data-t="log.older-absent-note" hidden></p>
 </nx-window>
 
 <!-- Everything this tool holds, arranged the way NeXTSTEP arranged things.
@@ -257,9 +280,10 @@
 
      Tall enough for two whole rows of icons in its last band. A row holds
      three at this width, and the root of a machine that is set up holds four
-     or five folders. Two rows show whole from 475, and the five beyond that
-     leave a little room under their names. -->
-<nx-window name="files" title="Previously" x="180" y="330" w="470" h="480"
+     or five folders. Two rows show whole from 482, at every size the desk is
+     drawn at, because a name's line is a fraction of a pixel over its type.
+     The three beyond that leave a little room under their names. -->
+<nx-window name="files" title="Previously" x="180" y="330" w="470" h="485"
            min-w="340" min-h="340" closed>
   <nx-viewer id="file-viewer"></nx-viewer>
   <p class="busy"></p>
@@ -285,6 +309,39 @@
     <nx-row><label data-t="info.chips"></label><nx-field id="mi-chips">&mdash;</nx-field></nx-row>
     <nx-row><label data-t="info.file"></label><nx-field id="mi-changed">&mdash;</nx-field></nx-row>
     <nx-row><label data-t="info.written"></label><nx-field id="mi-written">&mdash;</nx-field></nx-row>
+  </div>
+</nx-window>
+
+<!-- What one piece of software is, opened by double clicking it in the
+     Software folder. Its title, name, version and description are the
+     catalog's own and stand in the language they were written in; only the
+     labels beside them are this interface's. -->
+<nx-window name="software-info" data-t-title="window.software" fixed x="640" y="400" w="440" closed>
+  <div class="info-body">
+    <nx-portrait>
+      <i class="art icon" id="si-icon" style="background-image: var(--cdrom)"></i>
+      <span class="caption" id="si-caption">&mdash;</span>
+    </nx-portrait>
+    <div class="readings">
+      <nx-row><label data-t="info.version"></label><nx-field id="si-version">&mdash;</nx-field></nx-row>
+      <nx-row><label data-t="info.for"></label><nx-field id="si-for">&mdash;</nx-field></nx-row>
+      <nx-row><label data-t="info.kind"></label><nx-field id="si-kind">&mdash;</nx-field></nx-row>
+      <nx-row><label data-t="info.size"></label><nx-field id="si-size">&mdash;</nx-field></nx-row>
+      <nx-row><label data-t="info.source"></label><nx-field id="si-source">&mdash;</nx-field></nx-row>
+      <nx-row><label data-t="info.on-the-pi"></label><nx-field id="si-here">&mdash;</nx-field></nx-row>
+    </div>
+  </div>
+  <!-- How far the download has got, while one runs for this entry. -->
+  <div class="gauge" id="si-gauge" hidden>
+    <div class="gauge-fill" id="si-fill"></div>
+  </div>
+  <p class="note" id="si-description"></p>
+  <p class="note" id="si-note"></p>
+  <!-- View Origin is disabled where the entry has no page, and Download where
+       the entry is no CD image, is downloaded already, or one is running. -->
+  <div class="buttons parted">
+    <button id="si-page" data-t="button.view-origin"></button>
+    <button id="si-download" data-t="button.download"></button>
   </div>
 </nx-window>
 
@@ -322,19 +379,19 @@
        window uses, in a row above them, which is the shape Preferences gives
        its modules. Its cells carry words rather than pictures, because there is
        no drawing of a processor or of memory to put in one. -->
-  <div class="choices subjects" id="editor-subjects"></div>
+  <div class="choices subjects" id="editor-subjects" choosing="page"></div>
   <!-- Every group says which subject it belongs to, and the row above decides
        which of them is drawn. `hidden` stays what it was, which is a group the
        machine has nothing to offer for. -->
   <div class="editor-groups">
     <fieldset class="group" subject="machine">
       <legend data-t="editor.machine"></legend>
-      <div class="choices" id="editor-kinds"></div>
+      <div class="choices" id="editor-kinds" choosing="one-of"></div>
       <p class="note" id="editor-kinds-note"></p>
     </fieldset>
     <fieldset class="group" subject="machine" id="editor-boards-group">
       <legend data-t="editor.boards"></legend>
-      <div class="choices" id="editor-boards"></div>
+      <div class="choices" id="editor-boards" choosing="each"></div>
       <p class="note" id="editor-boards-note"></p>
     </fieldset>
     <fieldset class="group" subject="processor">
@@ -344,12 +401,12 @@
     </fieldset>
     <fieldset class="group" subject="processor">
       <legend data-t="editor.dsp"></legend>
-      <div class="choices" id="editor-dsps"></div>
+      <div class="choices" id="editor-dsps" choosing="one-of"></div>
       <p class="note" id="editor-dsps-note"></p>
     </fieldset>
     <fieldset class="group" subject="processor" id="editor-dsp-memory-group">
       <legend data-t="editor.dsp-memory"></legend>
-      <div class="choices" id="editor-dsp-memory"></div>
+      <div class="choices" id="editor-dsp-memory" choosing="one-of"></div>
       <p class="note" id="editor-dsp-memory-note"></p>
     </fieldset>
     <fieldset class="group" subject="memory">
@@ -359,30 +416,48 @@
     </fieldset>
     <fieldset class="group" subject="memory">
       <legend data-t="editor.banks"></legend>
-      <div class="banks" id="editor-banks"></div>
+      <div class="banks" id="editor-banks" choosing="press"></div>
       <p class="note" id="editor-banks-note"></p>
     </fieldset>
     <fieldset class="group" subject="graphics" id="editor-dimension-group">
       <legend data-t="editor.dimension"></legend>
-      <div class="choices" id="editor-dimensions"></div>
+      <div class="choices" id="editor-dimensions" choosing="each"></div>
       <p class="note" id="editor-dimensions-note"></p>
     </fieldset>
     <!-- One group per board that is in, built by the page, because how many
          there are is what the slots above decide. -->
     <div class="boards-memory" id="editor-dimension-memory" subject="graphics"></div>
+    <!-- Away until the backend says it has the bundled ROM, which
+         editor.js asks capabilities.js about. -->
+    <fieldset class="group" subject="graphics" id="editor-dimension-rom-group" hidden>
+      <legend data-t="editor.dimension-rom"></legend>
+      <div class="readings">
+        <nx-row><label data-t="info.file"></label><nx-field id="editor-dimension-rom-file"></nx-field></nx-row>
+        <nx-row><label data-t="editor.dimension-rom.path"></label><nx-field id="editor-dimension-rom-path"></nx-field></nx-row>
+        <nx-row><label data-t="editor.dimension-rom.source"></label><nx-field><a id="editor-dimension-rom-source" target="_blank" rel="noopener noreferrer" hidden></a></nx-field></nx-row>
+        <nx-row><label data-t="editor.dimension-rom.bytes"></label><nx-field id="editor-dimension-rom-bytes"></nx-field></nx-row>
+        <nx-row><label data-t="editor.dimension-rom.sha256"></label><nx-field id="editor-dimension-rom-sha256"></nx-field></nx-row>
+        <nx-row><label data-t="info.state"></label><nx-field id="editor-dimension-rom-presence"></nx-field></nx-row>
+      </div>
+      <p class="note" id="editor-dimension-rom-note"></p>
+      <div class="buttons">
+        <button id="editor-dimension-rom-download" data-t="button.fetch" hidden></button>
+        <button id="editor-dimension-rom-install" data-t="button.install" hidden></button>
+      </div>
+    </fieldset>
     <fieldset class="group" subject="fitted">
       <legend data-t="editor.drives"></legend>
-      <div class="choices" id="editor-drives"></div>
+      <div class="choices" id="editor-drives" choosing="each"></div>
       <p class="note" id="editor-drives-note"></p>
     </fieldset>
     <fieldset class="group" subject="fitted">
       <legend data-t="editor.ports"></legend>
-      <div class="choices" id="editor-ports"></div>
+      <div class="choices" id="editor-ports" choosing="each"></div>
       <p class="note" id="editor-ports-note"></p>
     </fieldset>
     <fieldset class="group" subject="fitted" id="editor-socket-group">
       <legend data-t="editor.socket"></legend>
-      <div class="choices" id="editor-sockets"></div>
+      <div class="choices" id="editor-sockets" choosing="one-of"></div>
       <p class="note" id="editor-sockets-note"></p>
     </fieldset>
   </div>
@@ -422,7 +497,7 @@
        emulator is a package and a system is a two gigabyte disk. The row
        chooses between them and the groups below it take turns, which is what
        the Config Editor does with its five. -->
-  <div class="choices subjects" id="installer-tabs"></div>
+  <div class="choices subjects" id="installer-tabs" choosing="page"></div>
   <div class="installer-groups">
     <fieldset class="group" subject="emulator">
       <legend data-t="installer.emulator.title"></legend>
@@ -438,10 +513,9 @@
     </fieldset>
     <fieldset class="group" subject="systems">
       <legend data-t="installer.systems"></legend>
-      <!-- The six, drawn by the page. A list in NeXT's white, which is the
-           shape this interface already gives a set of things one of which is
-           chosen. -->
-      <div class="systems" id="installer-systems"></div>
+      <!-- The six, drawn by the page as the kit's selection list, which is the
+           shape this interface gives a set of things one of which is chosen. -->
+      <div class="systems options" id="installer-systems" choosing="row"></div>
       <p class="note" id="installer-systems-note"></p>
       <div class="buttons">
         <button id="installer-forget" data-t="button.remove"></button>
@@ -460,8 +534,10 @@
   <p class="note" id="installer-note"></p>
 </nx-window>
 
-<!-- What a right click on a machine offers. Put where the pointer is, and
-     taken away again, so it is not carried about and not remembered. -->
+<!-- What a right click on a thing in the File Viewer offers, and the context
+     menu key on the thing the keyboard is on. Put where the pointer is, or at
+     the thing, and taken away again, so it is not carried about and not
+     remembered. -->
 <nx-menu name="machine-menu" context data-t-title="menu.machine">
   <!-- Reading before acting, and nothing between them: NeXTSTEP's own menus
        are one run of entries, with the submenu arrow and the shortcut letter
@@ -481,46 +557,59 @@
   <!-- And the one a disc carries, whose wording is whichever way round it is:
        a disc is either in the machine or it is not. -->
   <nx-menu-item name="disc" data-t="menu.insert"></nx-menu-item>
-  <!-- Last, and the only one a folder on the shelf shows. The rule that takes
-       the shadow off the foot of a menu asks for the last child, so the entry
-       that can stand alone has to be it. The page writes its wording, which is
-       one of two depending on where the thing already lies. -->
+  <!-- And the one a CD image of the software catalog carries. Once it is
+       downloaded, the entry above offers it as the disc it has become. -->
+  <nx-menu-item name="download" data-t="menu.download"></nx-menu-item>
+  <!-- And the one an application carries, which is what carrying its icon
+       into the dock does. -->
+  <nx-menu-item name="dock" data-t="menu.dock"></nx-menu-item>
+  <!-- Last, and the one every thing shows, a folder or a picture on the shelf
+       alone. The rule that takes the shadow off the foot of a menu asks for
+       the last child, so the entry that can stand alone has to be it. The page
+       writes its wording, which is one of two depending on where the thing
+       already lies. -->
   <nx-menu-item name="shelf" data-t="menu.keep"></nx-menu-item>
 </nx-menu>
 
-<!-- What can be done to a picture, on a right click over one. The one entry
-     it has, because opening it is the double click and saving it needs the
-     picture in hand, which only the window showing it has. -->
+<!-- What can be done to a picture, on a right click over one or the context
+     menu key on it. Opening it is the double click and saving it needs the
+     picture in hand, which only the window showing it has, so neither is
+     here. Putting it on the shelf is, and it stands last for the reason the
+     menu above gives, with its wording written by the page. -->
 <nx-menu name="picture-menu" context data-t-title="menu.picture">
   <nx-menu-item name="delete" data-t="menu.delete"></nx-menu-item>
+  <nx-menu-item name="shelf" data-t="menu.keep"></nx-menu-item>
 </nx-menu>
 
 <!-- Preferences, as NeXTSTEP built one: a row of module pictures across the
      top and the chosen module's panel underneath. Localization and Monitor
      are NeXTSTEP's own modules, with Preferences.app's pictures and names, and
-     Notifications and Updates are this tool's. -->
+     Notifications, Updates and Software are this tool's. Tall enough that the
+     Software module's page stands whole, nine points from the frame below it
+     as on either side. -->
 <nx-window name="preferences" data-t-title="app.preferences" fixed
-           x="560" y="120" w="440" h="350" min-h="240" closed>
+           x="560" y="120" w="440" h="371" min-h="240" closed>
   <!-- A row of cells with a scroller under it, which is what NeXTSTEP drew:
        fourteen modules do not fit across a panel this wide, so the row scrolls
        and the chosen module's cell is white where the others are gray. Read off
        the running system: a cell is 66 square on a 68 grid, parted by the
        sunken line this interface uses everywhere. -->
   <nx-scroller class="modules" bars="across">
-    <div class="module-row">
+    <div class="module-row" choosing="page">
       <div class="module" value="localization" chosen><i class="art"></i></div>
       <div class="module" value="monitor"><i class="art"></i></div>
       <div class="module" value="notifications"><i class="art"></i></div>
       <div class="module" value="updates"><i class="art"></i></div>
+      <div class="module" value="software"><i class="art"></i></div>
     </div>
   </nx-scroller>
   <p class="module-name" id="module-name"></p>
-  <!-- One thing inside the scroller, because a scroller drives the child it
-       wraps and cannot drive whichever of two is showing. The modules'
-       panels live inside it and take turns. -->
-  <nx-scroller>
+  <!-- The modules' pages take turns here. Nothing scrolls the page itself: a
+       list inside a module carries its own scroller, so only the list moves. -->
    <div class="module-panel">
-    <div class="options" id="languages"></div>
+    <div class="module-page" id="languages-page">
+      <nx-scroller class="languages"><div class="options" id="languages" choosing="row"></div></nx-scroller>
+    </div>
     <div class="module-page" id="sizes" hidden>
       <!-- A titled group holding a row of buttons that touch, which is how
            Preferences offers a choice of a few: its Keyboard module puts the
@@ -528,7 +617,7 @@
            a letter at the size it sets, so the choice shows its own answer. -->
       <fieldset class="group">
         <legend data-t="size.title"></legend>
-        <div class="choices" id="size-choices"></div>
+        <div class="choices" id="size-choices" choosing="one-of"></div>
       </fieldset>
     </div>
     <!-- How the notifications reach this browser. Two switches, then the
@@ -555,7 +644,8 @@
     <!-- Whether the Pi looks for updates on its own. A setting of the Pi rather
          than of this browser, so it is asked of the service, and changing it
          needs the password. The button looks once, at once, and is off while
-         the Pi looks on its own. -->
+         the Pi looks on its own. A machine with nowhere to look says so in
+         the last note, and nothing here can be used. -->
     <div class="module-page groups" id="updates-page" hidden>
       <fieldset class="group">
         <legend data-t="preferences.updates.group"></legend>
@@ -564,11 +654,76 @@
           <label class="two-state"><input type="radio" class="radio" name="updates-mode" value="manual"><span data-t="updates.manual"></span></label>
           <button id="updates-look" data-t="button.look-now"></button>
         </div>
-        <p class="note" data-t="updates.hint"></p>
+        <p class="note" data-t="preferences.pi-wide"></p>
+        <p class="note" id="updates-source" data-t="told.update.no-source" hidden></p>
+      </fieldset>
+    </div>
+    <!-- The software catalog as this Pi lists it, six rows high so one entry
+         still reads as a list, with what can be done to the chosen one under
+         it. An archive.org address dropped on the list opens the Software
+         Entry window filled in from what archive.org says. Restore stands apart on the left, because it undoes what the
+         other three do. The note says what happened where something did, and
+         otherwise that this is the Pi's own setting. -->
+    <div class="module-page groups" id="software-page" hidden>
+      <fieldset class="group">
+        <legend data-t="preferences.software.packages"></legend>
+        <nx-scroller class="packages"><div class="options" id="software-list"></div></nx-scroller>
+        <div class="buttons parted">
+          <button id="software-restore" data-t="button.restore"></button>
+          <button id="software-remove" data-t="button.remove"></button>
+          <button id="software-edit" data-t="button.edit"></button>
+          <button id="software-add" data-t="button.add"></button>
+        </div>
+        <p class="note" id="software-note"></p>
       </fieldset>
     </div>
    </div>
-  </nx-scroller>
+</nx-window>
+
+<!-- One entry of the software catalog, opened by Add and Edit in the Software
+     module. A form: Tab walks it, Return goes to the next field rather than
+     doing anything, and Save is what enters it. Name, version and description
+     are kept as typed, in whatever language they are written in. A label
+     marked required names a field that cannot be left empty; the group and
+     the kind always hold a choice and are not marked.
+
+     What the entry wears stands on the left, as the picture of every Info
+     window does, in a square it fills: its cover, or the icon of its kind.
+     The switch that takes a cover off stands under it where there is one.
+     View Origin stands at the left of the foot, where the entry knows its
+     page. -->
+<nx-window name="software-entry" data-t-title="window.software-entry" fixed x="560" y="160" w="560" closed>
+  <div class="info-body">
+    <div class="software-side">
+      <nx-portrait><i class="art icon" id="se-cover-art"></i></nx-portrait>
+      <label class="two-state" id="se-cover-switch" hidden><input type="checkbox" class="switch" id="se-cover"><span data-t="software.cover.show"></span></label>
+    </div>
+    <div class="readings software-form" id="software-form">
+    <!-- Only where an address dropped on the list named an item holding
+         several files worth having: which of them the entry is for. -->
+    <nx-row id="se-file-row" hidden><label data-t="info.file"></label><nx-popup id="se-file"></nx-popup></nx-row>
+    <nx-row><label for="se-name" class="required" data-t="info.name"></label><input class="entry" id="se-name" spellcheck="false"></nx-row>
+    <nx-row><label for="se-version" data-t="info.version"></label><input class="entry" id="se-version" spellcheck="false"></nx-row>
+    <nx-row><label for="se-description" data-t="info.description"></label><textarea class="entry" id="se-description" rows="3"></textarea></nx-row>
+    <nx-row><label data-t="info.group"></label><nx-popup id="se-group"></nx-popup></nx-row>
+    <nx-row><label data-t="info.kind"></label>
+      <div class="software-choices" id="se-kind">
+        <label class="two-state"><input type="radio" class="radio" name="se-kind" value="disc"><span data-t="software.kind.disc"></span></label>
+        <label class="two-state"><input type="radio" class="radio" name="se-kind" value="file"><span data-t="software.kind.file"></span></label>
+      </div></nx-row>
+    <nx-row><label class="required" data-t="info.for"></label><div class="software-choices" id="se-systems"></div></nx-row>
+    <nx-row><label for="se-address" class="required" data-t="info.address"></label><input class="entry" id="se-address" spellcheck="false"></nx-row>
+    <nx-row><label for="se-size" class="required" data-t="info.size"></label><input class="entry" id="se-size" inputmode="numeric" spellcheck="false"></nx-row>
+    <nx-row><label for="se-digest" class="required" data-t="info.digest"></label>
+      <div class="software-pair"><input class="entry" id="se-digest" spellcheck="false"><nx-popup id="se-algorithm"></nx-popup></div></nx-row>
+  </div>
+  </div>
+  <p class="note" id="se-note"></p>
+  <div class="buttons parted">
+    <button id="se-page" data-t="button.view-origin"></button>
+    <button id="se-cancel" data-t="button.cancel"></button>
+    <button id="se-save" data-t="button.save"></button>
+  </div>
 </nx-window>
 
 <!-- A real shell on the Pi, drawn by the one library this interface takes.
@@ -607,8 +762,8 @@
   <!-- One room per kind of document, and the window shows whichever the
        renderer for what it was handed owns. A window that knew both kinds
        would have three special cases by the third one. A picture is one
-       scrolling view. Notes are two side by side: every release as a list in
-       NeXT's white with a scroller of its own, newest first, and the notes of
+       scrolling view. Notes are two side by side: every release as a selection
+       list with a scroller of its own, newest first, and the notes of
        the chosen one beside it, which is the shape a list that can outgrow
        the window takes. -->
   <nx-scroller id="preview-picture-view">
@@ -616,7 +771,7 @@
   </nx-scroller>
   <div class="notes" id="preview-notes" hidden>
     <nx-scroller>
-      <div class="options" id="preview-releases"></div>
+      <div class="options" id="preview-releases" choosing="row"></div>
     </nx-scroller>
     <nx-scroller>
       <div class="document" id="preview-document"></div>
@@ -641,9 +796,10 @@
 <script src="vendor/xterm.js"></script>
 <script src="vendor/xterm-addon-fit.js"></script>
 <!-- Everything else is reached from app.js through its imports: the kit, the
-     six catalogs, the terminal and this application's own modules. What is
-     served is the one file build_web.py bundles out of them, and this tag is
-     what it stands in place of. -->
+     English catalog, the terminal and this application's own modules. What
+     is served is the one file build_web.py bundles out of them, and this tag
+     is what it stands in place of. Every other catalog is a file of its own,
+     which the page fetches when its language is the one chosen. -->
 <script type="module" src="app.js"></script>
 
 </body>

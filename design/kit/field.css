@@ -1,0 +1,25 @@
+/* --- a text field -------------------------------------------------------- */
+
+/* A place to type: white, sunken and one line tall, as the Controls chapter
+   makes one, and its edge is the one every sunken surface on the desk is drawn
+   with. It spans the box it stands in and can stand in any window. A field of
+   several lines is the same field taller, and nobody drags it to another size.
+   Disabled greys the text and leaves the white as it is. The attention panel
+   sets its own line in the monospaced face. */
+input.entry,
+textarea.entry {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  font: var(--text-size) var(--font);
+  color: var(--black);
+  background: var(--white);
+  padding: var(--field-pad-block) var(--field-pad-inline);
+  border: var(--edge-border) solid;
+  border-image: var(--sunken);
+}
+textarea.entry { resize: none; line-height: 1.3; }
+input.entry:disabled,
+textarea.entry:disabled { color: var(--dark); }
+input.entry:focus,
+textarea.entry:focus { outline: var(--focus-ring) solid var(--black); outline-offset: var(--focus-gap); }

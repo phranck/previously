@@ -133,6 +133,63 @@ export interface ToldValues {
   /** `detail` is the OSError's text. */
   "saved.could-not-write": { detail: string };
 
+  // software.save, remove and restore
+  "software.kept": { name: string };
+  "software.removed": { name: string };
+  "software.restored": { name: string };
+  /** `fields` names the fields that break their rules, out of
+   *  software.FIELDS, in that order. */
+  "software.refused": { fields: string[] };
+  "software.not-an-entry": {};
+  "software.name-taken": { name: string };
+  /** `asked` is the posted `replacing` or `entry`, handed back. */
+  "software.no-such": { asked: JsonValue };
+  "software.not-shipped": { asked: JsonValue };
+  /** `detail` is the text of software.NotReadable. */
+  "software.not-readable": { detail: string };
+  /** `detail` is the OSError's text. */
+  "software.could-not-write": { detail: string };
+
+  // lookup.look_up
+  /** `fields` are the entry's fields the address filled, out of
+   *  software.FIELDS; each one only where it passed its rule. */
+  /** `picture` is the cover's thumbnail as a data address, where `fields`
+   *  carries a cover. */
+  "lookup.found": {
+    fields: Partial<Omit<SoftwarePackage, "identifier" | "for" | "source" | "picture" | "page">>;
+    /** The item's page on archive.org, which View Origin opens. */
+    page: string;
+    picture?: string;
+  };
+  /** `files` are the files of the item worth having, to choose one from. */
+  "lookup.choose": { files: LookupFile[] };
+  "lookup.not-an-address": {};
+  "lookup.no-adapter": { host: string };
+  "lookup.not-an-item": {};
+  "lookup.no-such-item": { item: string };
+  "lookup.no-such-file": { file: string };
+  "lookup.nothing-to-offer": { item: string };
+  /** `detail` is the error's text. */
+  "lookup.unreachable": { detail: string };
+  "lookup.unreadable": {};
+
+  // downloads.Downloads.start, the download it runs, and
+  // Handler._download_software. `name` is the entry's name.
+  "download.started": { name: string };
+  "download.finished": { name: string };
+  "download.not-a-disc": { name: string };
+  "download.not-allowed": { name: string };
+  "download.already-there": { name: string };
+  /** `size` and `free` are bytes. */
+  "download.no-room": { name: string; size: number; free: number };
+  /** `name` is the entry that is downloading. */
+  "download.busy": { name: string };
+  /** `size` is the entry's and `got` what arrived, in bytes. */
+  "download.wrong-size": { name: string; size: number; got: number };
+  "download.wrong-digest": { name: string };
+  "download.failed": { name: string };
+  "download.no-such-entry": {};
+
   // setup.Refused and setup._said_of
   /** `command` is the program's name, `seconds` the limit. */
   "setup.took-too-long": { command: string; seconds: number };
@@ -170,6 +227,42 @@ export interface ToldValues {
   "setup.no-disk-in-the-archive": { name: string };
   /** `error` is the OSError's text. */
   "setup.file-error": { error: string };
+
+  // what the kernel's admin answers with, from the `kReason` constants in
+  // interface/admin-*/ of the fork. Only `machine.set-for-next-start` carries
+  // values.
+  "request.another-host": {};
+  "request.another-origin": {};
+  "request.too-large": {};
+  "request.unreadable": {};
+  "request.not-found": {};
+  "password.required": {};
+  "password.refused": {};
+  "claim.code-refused": {};
+  "password.too-many-attempts": {};
+  "password.not-acceptable": {};
+  "password.nowhere-to-keep-it": {};
+  "password.cannot-be-kept": {};
+  "password.unreadable": {};
+  "password.no-randomness": {};
+  "stream.too-many": {};
+  "server.busy": {};
+  "server.error": {};
+  /** The kernel's answer to POST /api/machine, which writes previous.cfg for
+   *  the next start rather than restarting the emulator. `machine` is the
+   *  chosen machine's name, `lines` how many lines of previous.cfg changed. */
+  "machine.set-for-next-start": { machine: string; lines: number };
+  "screen.not-running": {};
+  "screen.unreadable": {};
+  "picture.no-such": {};
+  "emulator.busy": {};
+  "kernel.not-startable": {};
+  "kernel.upload-not-kept": {};
+  "file.unavailable": {};
+  "file.not-written": {};
+  /** Beside the fields of GET /api/update and GET /api/updates rather than
+   *  instead of them. */
+  "update.no-source": {};
 }
 
 /** Every name the service can answer with. */
@@ -274,6 +367,35 @@ export interface Readiness {
   configuration: boolean;
   /** All three together. */
   set_up: boolean;
+}
+
+/**
+ * What the backend answering offers the page, from server.CAPABILITIES, which
+ * has the Terminal, takes every job and has neither the software catalog nor
+ * the bundled NeXTdimension ROM, and from `Capabilities` in
+ * interface/admin-frame/ of the kernel's admin, which reads each from the
+ * routes it registers: no Terminal, the catalog, the ROM, and `fetch` alone
+ * where its POST /api/setup is there. The page offers the Terminal, the
+ * catalog, the ROM and each of the Installer's requests only where these say
+ * so (interface/app/capabilities.js).
+ */
+export interface Capabilities {
+  /** Whether GET /api/terminal opens a shell session, which the Terminal
+   *  needs. */
+  terminal: boolean;
+  /** Whether GET /api/software answers the software catalog, which the
+   *  Software module of Preferences and the Software folder's Info window
+   *  read. */
+  software: boolean;
+  /** Whether GET /api/dimension-rom answers what the bundled NeXTdimension
+   *  ROM is and whether its file is on the card, which the Config Editor's
+   *  graphics subject shows and restores. */
+  dimension_rom: boolean;
+  /** The jobs POST /api/setup takes, each of which the Installer offers a
+   *  button for: `install`, `update` and `remove` for the emulator, `fetch`
+   *  and `forget` for a system, and the jobs started elsewhere, such as
+   *  `back-up`; empty where the backend has no such route. */
+  setup: string[];
 }
 
 /** One configuration in the shape the file of saved ones holds it and
@@ -513,7 +635,8 @@ export interface BackupEntry {
   bytes: number;
 }
 
-/** A disc somebody put on the card, from files._disc. */
+/** A disc somebody put on the card or the catalog downloaded, from
+ *  files._disc. */
 export interface DiscEntry {
   /** The file's name, which /api/disc takes as `disc`. */
   id: string;
@@ -559,6 +682,62 @@ export type MachineEntry = Omit<MachineDescription, "kind"> & {
   configuration: SavedConfiguration;
 };
 
+/** One entry of the software catalog, from software.described. Name, version
+ *  and description are the catalog's own and are shown as they are. */
+export interface SoftwarePackage {
+  /** What a request names it by, such as "nextstep-3.3-developer". */
+  identifier: string;
+  name: string;
+  description: string;
+  /** One of software.GROUPS, such as "developer". */
+  group: string;
+  version: string;
+  /** The identifiers of the systems it runs on, out of systems.CATALOGUE. */
+  systems: string[];
+  /** The names of those systems, in the same order. */
+  for: string[];
+  /** Where it is downloaded from, an https address. */
+  address: string;
+  /** The file's size in bytes. */
+  size: number;
+  /** "sha1" or "sha256", as software.DIGEST_DIGITS. */
+  algorithm: string;
+  /** The file's digest in lowercase hexadecimal. */
+  digest: string;
+  /** "disc" for a CD image and "file" for anything else, as software.KINDS. */
+  kind: string;
+  /** The host of `address`, which the Info window shows as where it comes
+   *  from. */
+  source: string;
+  /** The address of archive.org's thumbnail of its cover, or "" for none. */
+  cover: string;
+  /** The archive.org page of the item it came from, which View Origin
+   *  opens. Read from `address` by software.page_of, so it is "" for an
+   *  address that is no download from archive.org. */
+  page: string;
+  /** Where the page gets that cover from the Pi, with a stamp of its address,
+   *  or null where it has none, from software.picture_of. */
+  picture: string | null;
+}
+
+/** A piece of software the catalog offers for the booted system, from
+ *  files._software. */
+export interface SoftwareEntry {
+  /** The entry's identifier. */
+  id: string;
+  name: string;
+  /** "cdrom" for a CD image, and "defaultIcon" for anything else. */
+  icon: string;
+  path: string;
+  kind: "software";
+  /** What it weighs once downloaded. */
+  bytes: number;
+  /** The path in this tree of its downloaded image, which stands in Discs,
+   *  or null where it has not been downloaded. */
+  disc: string | null;
+  package: SoftwarePackage;
+}
+
 /** Anything the tree can hold. */
 export type TreeEntry =
   | Folder<TreeEntry>
@@ -567,7 +746,8 @@ export type TreeEntry =
   | BackupEntry
   | DiscEntry
   | PictureEntry
-  | MachineEntry;
+  | MachineEntry
+  | SoftwareEntry;
 
 /* -- GET routes ------------------------------------------------------------ */
 
@@ -593,6 +773,10 @@ export type StatusAnswer = {
   boot: string | null;
   file: ConfigurationFile;
   ready: Readiness;
+  /** What the backend offers. Absent from an older Python service, which
+   *  offers both, so the page reads an answer without it as offering both
+   *  (`WITHOUT_THE_MEMBER` in interface/app/capabilities.js). */
+  capabilities?: Capabilities;
 } & (
   | { configuration: StatusConfiguration; error?: never }
   | {
@@ -608,6 +792,27 @@ export interface MemoryReading {
   total_mb: number;
   /** MemAvailable in megabytes. */
   available_mb: number;
+}
+
+/** The sound as the Linux service reads it: the card with a stream open, or
+ *  the first card. */
+export interface CardSound {
+  /** The card's full name from /proc/asound/cards, or its short id where that
+   *  file does not name it. */
+  card: string;
+  /** Whether the card's playback stream is running. */
+  playing: boolean;
+}
+
+/** The sound as the kernel keeps it: the one output it plays on now. */
+export interface OutputSound {
+  /** `usb` for a USB sound device, `hdmi` for one of the board's HDMI outputs,
+   *  `jack` for the headphone jack, and `none` where nothing plays. */
+  output: "usb" | "hdmi" | "jack" | "none";
+  /** What the kernel's log calls that output: the device's product name for
+   *  `usb`, `HDMI0` or `HDMI1` for `hdmi`, `Headphone jack` for `jack`, and an
+   *  empty string for `none`. */
+  name: string;
 }
 
 /** GET /api/pi: server.VERSION beside pi.readings. Every reading is null where
@@ -635,6 +840,11 @@ export interface PiAnswer {
     now: string[];
     since_boot: string[];
   } | null;
+  /** The voltage the board is supplied with, in volts, as a Raspberry Pi 5's
+   *  PMIC measures it (`vcgencmd pmic_read_adc EXT5V_V`). Null on a board
+   *  that cannot measure it, such as the Pi 4, and absent from the Linux
+   *  service, which does not read it. */
+  supply_v?: number | null;
   /** From `ps`, null where the emulator is not running. */
   emulator: {
     uptime_seconds: number;
@@ -650,12 +860,10 @@ export interface PiAnswer {
     /** Unix timestamp in whole seconds. */
     last: number;
   } | null;
-  /** The card with a stream open, or the first card. */
-  sound: {
-    /** The card's id from /proc/asound. */
-    card: string;
-    playing: boolean;
-  } | null;
+  /** Where the sound goes: a card from the Linux service, or an output from
+   *  the kernel. Null where the Linux service finds no card, or where the
+   *  kernel answering reports no sound. */
+  sound: CardSound | OutputSound | null;
   /** The root file system. */
   disk: {
     free_mb: number;
@@ -701,8 +909,31 @@ export interface ActivityAnswer {
 }
 
 /** GET /api/files, from files.tree: the root folder, which holds Apps, Disks
- *  where there is one, Discs where there is one, Documents and Machines. */
+ *  where there is one, Discs where there is one, Documents, Machines, and
+ *  Software where the catalog offers anything for the booted system. */
 export type FilesAnswer = Folder<TreeEntry>;
+
+/** The bundled NeXTdimension ROM, whether its file is on the card or not. */
+export interface DimensionRomAnswer {
+  /** What the ROM is called. */
+  name: string;
+  /** The file's own name. */
+  file: string;
+  /** Where Previous looks for the file. */
+  path: string;
+  /** The ROM's size in bytes. */
+  bytes: number;
+  /** The ROM's SHA-256 digest. */
+  sha256: string;
+  /** The Previous release the bundled ROM comes from. */
+  source: string;
+  /** Where that release can be read about or downloaded. */
+  source_url: string;
+  /** The route that serves the ROM bytes. */
+  download: string;
+  /** Whether the file is on the card. */
+  present: boolean;
+}
 
 /** GET /api/machine/settled, from Handler._settled_configuration. */
 export interface SettledAnswer {
@@ -739,7 +970,60 @@ export interface SetupAnswer {
   /** Null where the helper has not run since the board started, or its file
    *  does not hold a JSON object. */
   progress: SetupProgress | null;
+  /** What the backend offers, as the status says it. Absent from an older
+   *  Python service, which offers both. */
+  capabilities?: Capabilities;
 }
+
+/** GET /api/software, from Handler._software. */
+export interface SoftwareAnswer {
+  /** The identifier of the system the machine boots, or null where it boots
+   *  none of those on the card. */
+  booted: string | null;
+  /** Every group, in the order the Software folder lists them, with the name
+   *  of its folder. */
+  groups: { identifier: string; name: string }[];
+  /** Every system an entry can be for, in systems.CATALOGUE's order. */
+  systems: { identifier: string; name: string }[];
+  /** Every entry of the catalog as this Pi lists it, whatever system it is
+   *  for: the shipped ones as changed here, then those added here. */
+  entries: SoftwareListed[];
+  /** The shipped entries removed here, as shipped, which can be brought
+   *  back. */
+  removed: SoftwarePackage[];
+  /** What the download running or last run is doing, or null where nothing
+   *  has been downloaded since the service started. */
+  download: DownloadState | null;
+  /** Free bytes where downloads land, or null where nothing can be asked. */
+  room: number | null;
+}
+
+/** What one download is doing, from downloads.Downloads.state. */
+export interface DownloadState {
+  /** The identifier of the entry it is for. */
+  entry: string;
+  /** Bytes arrived so far, and the entry's size. */
+  done: number;
+  of: number;
+  running: boolean;
+  /** How it ended, or null while it runs. */
+  outcome: Told<
+    | "download.finished"
+    | "download.not-allowed"
+    | "download.wrong-size"
+    | "download.wrong-digest"
+    | "download.failed"
+  > | null;
+}
+
+/** One entry of /api/software, which says how it came to be on this Pi, from
+ *  software.origins, and whether its image is downloaded. */
+export type SoftwareListed = SoftwarePackage & {
+  /** "shipped" as it came with the package, "changed" where a shipped entry
+   *  was edited here, "added" where it was added here. */
+  origin: "shipped" | "changed" | "added";
+  downloaded: boolean;
+};
 
 /** GET /api/update, from Handler._update. */
 export interface UpdateAnswer {
@@ -751,6 +1035,14 @@ export interface UpdateAnswer {
   newer: boolean;
   /** The helper's record, only where its job is this tool's update. */
   progress: SetupProgress | null;
+}
+
+/** GET /api/update as it is read: the same fields, and from the kernel's
+ *  admin `reason` `update.no-source` where it has nowhere to look for a
+ *  release. Absent otherwise, and always from the Python service. Apart from
+ *  UpdateAnswer because the POST's answer carries a `reason` of its own. */
+export interface UpdateReading extends UpdateAnswer {
+  reason?: "update.no-source";
 }
 
 
@@ -777,6 +1069,9 @@ export interface NotificationsAnswer {
 /** GET /api/updates: whether the Pi looks for updates on its own. */
 export interface UpdatesAnswer {
   automatic: boolean;
+  /** As in UpdateAnswer: `update.no-source` where there is nowhere to look,
+   *  and `automatic` is then false. */
+  reason?: "update.no-source";
 }
 
 /** POST /api/updates and /api/updates/look: the choice as it now stands. */
@@ -858,10 +1153,12 @@ export type ChangeFailed =
   | "rollback.back-as-before"
   | "rollback.nothing-runs";
 
-/** POST /api/machine, from change.to_machine. */
+/** POST /api/machine, from change.to_machine, and from the kernel's admin,
+ *  which answers `machine.set-for-next-start` where Python answers
+ *  `machine.running`. */
 export type MachineAnswer =
   | (Outcome<
-      "machine.running" | "machine.was-already-set",
+      "machine.running" | "machine.set-for-next-start" | "machine.was-already-set",
       "saved.not-readable" | "machine.no-such" | ChangeFailed
     > &
       StatusAnswer)
@@ -940,6 +1237,74 @@ export type UpdateRequestAnswer =
   | (Outcome<"setup.asked", "setup.one-at-a-time" | "setup.request-refused"> & UpdateAnswer)
   | Refusal;
 
+/** POST /api/software, from Handler._keep_software, with /api/software's body
+ *  beside the outcome. */
+export type SoftwareSaveAnswer =
+  | (Outcome<
+      "software.kept",
+      | "software.not-readable"
+      | "software.not-an-entry"
+      | "software.no-such"
+      | "software.refused"
+      | "software.name-taken"
+      | "software.could-not-write"
+    > &
+      SoftwareAnswer)
+  | Refusal;
+
+/** POST /api/software/remove, from Handler._change_software. */
+export type SoftwareRemoveAnswer =
+  | (Outcome<"software.removed", "software.not-readable" | "software.no-such" | "software.could-not-write"> &
+      SoftwareAnswer)
+  | Refusal;
+
+/** POST /api/software/restore, from Handler._change_software. */
+export type SoftwareRestoreAnswer =
+  | (Outcome<"software.restored", "software.not-readable" | "software.not-shipped" | "software.could-not-write"> &
+      SoftwareAnswer)
+  | Refusal;
+
+/** POST /api/software/download, from Handler._download_software. */
+export type SoftwareDownloadAnswer =
+  | (Outcome<
+      "download.started",
+      | "download.no-such-entry"
+      | "download.not-a-disc"
+      | "download.not-allowed"
+      | "download.already-there"
+      | "download.no-room"
+      | "download.busy"
+    > &
+      SoftwareAnswer)
+  | Refusal;
+
+/** One file of an archive.org item, as the choice of file shows it, from
+ *  lookup.ArchiveOrg._offer. */
+export interface LookupFile {
+  name: string;
+  /** In bytes, or null where archive.org states none that passes. */
+  size: number | null;
+  /** "disc" for a CD image and "file" for anything else. */
+  kind: string;
+  /** Where the file is downloaded from, which is what is looked up next. */
+  address: string;
+}
+
+/** POST /api/software/lookup, from Handler._look_up_software. */
+export type LookupAnswer =
+  | Outcome<
+      "lookup.found" | "lookup.choose",
+      | "lookup.not-an-address"
+      | "lookup.no-adapter"
+      | "lookup.not-an-item"
+      | "lookup.no-such-item"
+      | "lookup.no-such-file"
+      | "lookup.nothing-to-offer"
+      | "lookup.unreachable"
+      | "lookup.unreadable"
+    >
+  | Refusal;
+
 /** POST /api/picture/delete, from Handler._delete_picture: 200 with true where
  *  the picture went, 404 with false otherwise. */
 export type PictureDeleteAnswer = { ok: boolean } | Refusal;
@@ -963,10 +1328,12 @@ export interface GetAnswers {
   "/api/pi": PiAnswer;
   "/api/activity": ActivityAnswer;
   "/api/files": FilesAnswer;
+  "/api/dimension-rom": DimensionRomAnswer;
   "/api/machine/settled": SettledAnswer;
   "/api/session": SessionAnswer;
   "/api/setup": SetupAnswer;
-  "/api/update": UpdateAnswer;
+  "/api/software": SoftwareAnswer;
+  "/api/update": UpdateReading;
   "/api/update/notes": ReleaseNotesAnswer;
   "/api/notifications": NotificationsAnswer;
   "/api/updates": UpdatesAnswer;
@@ -980,6 +1347,7 @@ export interface PostAnswers {
   "/api/pi/reboot": BoardAnswer;
   "/api/pi/poweroff": BoardAnswer;
   "/api/machine": MachineAnswer;
+  "/api/dimension-rom": DimensionRomAnswer | Refusal;
   "/api/disk": DiskAnswer;
   "/api/disc": DiscAnswer;
   "/api/disc/eject": DiscEjectAnswer;
@@ -991,6 +1359,11 @@ export interface PostAnswers {
   "/api/setup": SetupRequestAnswer;
   "/api/update": UpdateRequestAnswer;
   "/api/picture/delete": PictureDeleteAnswer;
+  "/api/software": SoftwareSaveAnswer;
+  "/api/software/remove": SoftwareRemoveAnswer;
+  "/api/software/restore": SoftwareRestoreAnswer;
+  "/api/software/lookup": LookupAnswer;
+  "/api/software/download": SoftwareDownloadAnswer;
   "/api/updates": UpdatesChosenAnswer;
   "/api/updates/look": UpdatesChosenAnswer;
 }

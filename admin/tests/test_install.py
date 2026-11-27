@@ -318,11 +318,13 @@ def test_a_checkout_on_a_pi_without_a_compiler_names_what_it_needs(tmp_path):
 
 def test_the_packages_named_for_the_library_are_the_ones_it_is_built_with():
     """display/build.sh installs them in the container that builds the library
-    for a release, and a Pi building it from a checkout needs the same."""
-    installed = re.search(r"--no-install-recommends \\\n\s+([^>]+?) >", LIBRARY_BUILD)
+    for a release, each at its version in a Debian snapshot, and a Pi building
+    it from a checkout needs the same packages at whatever version it has."""
+    installed = re.search(r'^PACKAGES="([^"]*)"$', LIBRARY_BUILD, re.M)
     assert installed, "display/build.sh installs no packages"
 
-    assert constant("LIBRARY_PACKAGES").split() == installed.group(1).split()
+    assert constant("LIBRARY_PACKAGES").split() == [
+        package.split("=", 1)[0] for package in installed.group(1).split()]
 
 
 def test_a_run_already_under_way_is_waited_for(tmp_path):

@@ -7,12 +7,22 @@ import assert from "node:assert/strict";
 
 import { answering, json, layThePage, settled } from "./page.js";
 
+/** What `holds` is set to for a machine with nowhere to look for updates, as
+ *  the kernel's admin answers for one. */
+const NO_SOURCE = "no source";
+
 /** What the Pi holds, and every request the page sent, as route and body. */
 let holds = true;
 const sent = [];
 
 answering(async (route, options = {}) => {
+  if (route === "/api/updates" && options.method !== "POST" && holds === NO_SOURCE) {
+    return json({ automatic: false, reason: "update.no-source" });
+  }
   if (route === "/api/updates" && options.method !== "POST") return json({ automatic: holds });
+  /* The catalog is asked for as Preferences is wired, and is not what these
+     tests are about. */
+  if (route === "/api/software") return json({}, 404);
   if (options.method === "POST") {
     const body = options.body ? JSON.parse(options.body) : null;
     sent.push([route, body]);
@@ -68,6 +78,21 @@ test("a choice the Pi refuses is drawn back to what it holds", async () => {
 
   assert.deepEqual(chosen(), { automatic: true, manual: false });
   assert.equal(document.getElementById("updates-look").disabled, true);
+});
+
+test("a machine with nowhere to look says so, and offers nothing to choose or press", async () => {
+  holds = NO_SOURCE;
+  sent.length = 0;
+  layThePage();
+  preferences.wirePreferences();
+  await settled();
+
+  assert.equal(document.getElementById("updates-source").hidden, false);
+  for (const radio of document.querySelectorAll('input[name="updates-mode"]')) {
+    assert.equal(radio.disabled, true);
+  }
+  assert.equal(document.getElementById("updates-look").disabled, true);
+  assert.deepEqual(sent, []);
 });
 
 test("the button has the Pi look once", async () => {

@@ -5,7 +5,8 @@
  * @typedef {object} NotificationWords
  * @property {string} art - Which picture, by the name showArt knows.
  * @property {string} headline - The short line in the panel name's bold.
- * @property {string} message - The sentence under it.
+ * @property {string} message - The sentence under it. A line break in it
+ *   starts a new line.
  */
 
 /** How long the notifications below one that goes take to slide up into its

@@ -4,8 +4,8 @@
 the board, and it may fork for it: `vcgencmd` twice and `ps` once. That is the
 right shape at one answer every five seconds and the wrong one for a monitor
 that draws a live picture. Measured on a Raspberry Pi 5 on 2026-09-28: reading
-`/proc/stat` and `/proc/loadavg` together takes 0.073 ms, one `vcgencmd` fork
-takes 1.5 ms, and a whole answer to `/api/pi` takes 9.9 ms.
+`/proc/stat` takes less than 0.073 ms, one `vcgencmd` fork takes 1.5 ms, and a
+whole answer to `/api/pi` takes 9.9 ms.
 
 So nothing here forks. Everything is a file under `/proc`, which is the kernel
 answering out of memory it already holds. A whole reading costs 0.42 ms on that
@@ -29,10 +29,16 @@ stream has its own, and `/api/activity` shares one among everybody who asks it,
 so two browsers asking there shorten each other's window. The percentages stay
 right either way, because they are measured against the real time between the
 two samples rather than against an interval anybody assumed.
+
+The load is the one figure that is not measured per caller. It is an average
+over up to fifteen minutes, so one `LoadAverage` is fed by a thread of its own
+every few seconds, whether anybody asks or not, and every reading reads it.
 """
 
+import math
 import os
 import pathlib
+import threading
 import time
 
 from . import emulator, hardware, pi
@@ -40,8 +46,29 @@ from . import emulator, hardware, pi
 #: Where the kernel reports itself. Named rather than written into each
 #: function, so a test points them at its own directory.
 STAT = pathlib.Path("/proc/stat")
-LOADAVG = pathlib.Path("/proc/loadavg")
 PROCESSES = pathlib.Path("/proc")
+
+#: The least and the most of its time a core can be busy for: 0.0, none of it,
+#: and 1.0, all of it. A share outside them is a counter that moved oddly, and
+#: is held to them, as the kernel's admin does in `busy_share.hpp`.
+BUSY_SHARE_LEAST = 0.0
+BUSY_SHARE_MOST = 1.0
+
+#: What a share is multiplied by to be read as a percentage: 100.
+PERCENT = 100
+
+#: How often the load takes a sample, in seconds: 5. Its three figures change
+#: once in this time, which is also how often Activity Monitor's load chart
+#: takes a column.
+LOAD_SAMPLE_SECONDS = 5.0
+
+#: The time constants of the three load figures, in seconds: 60, 300 and 900,
+#: so one, five and fifteen minutes. A sample that lasts a figure's time
+#: constant makes up 1 - 1/e of it. The same as the kernel's admin uses in
+#: `load_average.hpp`, so one sentence on the page is true of both.
+LOAD_ONE_MINUTE_SECONDS = 60.0
+LOAD_FIVE_MINUTES_SECONDS = 300.0
+LOAD_FIFTEEN_MINUTES_SECONDS = 900.0
 
 #: Which fields of a `cpu` line in `/proc/stat` are time the core spent doing
 #: nothing, counted from the first field after the name: idle and iowait, in
@@ -152,9 +179,132 @@ class Sampler:
         return {**self.rest(), "cores": self.cores()}
 
 
+class LoadAverage:
+    """How busy the board has been: the cores' busy shares added up, over one,
+    five and fifteen minutes, so 1.0 is one core fully busy and four cores
+    fully busy read 4.0.
+
+    The same figure the kernel's admin reports, worked out the same way
+    (`interface/admin-board/load_average.cpp` of the fork). Each sample is the
+    busy shares of the cores since the sample before, added up, and each of
+    the three figures moves towards it with its own time constant. They start
+    at 0, so a board that has been busy for a minute reads 0.63 of it on the
+    one-minute figure.
+
+    It is not the Linux load average of `/proc/loadavg`. That one counts the
+    processes waiting for a core as well as the ones on it, so it is not the
+    figure Activity Monitor explains under its Load.
+
+    An average is a history, so it has to be fed whether anybody asks or not:
+    `keep_the_load` does that every LOAD_SAMPLE_SECONDS. Pure apart from the
+    lock, so a test feeds it its own clock.
+    """
+
+    def __init__(self):
+        #: Whether the cores have been read once; False at the start.
+        self.started = False
+        #: The time of the last sample on the monotonic clock, in seconds; 0
+        #: at the start.
+        self.last_at = 0.0
+        #: The cores at the last sample, as `_cpu_times` reads them; empty at
+        #: the start.
+        self.last = {}
+        #: The one, five and fifteen minute figures, each from 0 to the count
+        #: of cores; 0 at the start.
+        self.one = 0.0
+        self.five = 0.0
+        self.fifteen = 0.0
+        #: Held while a sample is taken or the figures are read, because the
+        #: thread that samples and the requests that read are different
+        #: threads.
+        self.lock = threading.Lock()
+
+    def update(self, now, cores):
+        """Takes a sample.
+
+        @param now - The time in seconds on a clock that only goes forward.
+        @param cores - What `_cpu_times` just read.
+
+        The first sample that finds cores only remembers them. One that finds
+        none leaves the figures as they were. One whose cores are not the ones
+        of the sample before starts again from them and keeps the figures, so
+        a core that comes out of a sleep state costs one sample rather than a
+        figure that jumps.
+        """
+        if not cores:
+            return
+        with self.lock:
+            if self.started and set(cores) == set(self.last):
+                interval = now - self.last_at
+                busy = sum(_busy_share(self.last[name], cores[name]) for name in cores)
+                self.one = _weighted(self.one, busy, interval, LOAD_ONE_MINUTE_SECONDS)
+                self.five = _weighted(self.five, busy, interval, LOAD_FIVE_MINUTES_SECONDS)
+                self.fifteen = _weighted(self.fifteen, busy, interval,
+                                         LOAD_FIFTEEN_MINUTES_SECONDS)
+            self.last = cores
+            self.last_at = now
+            self.started = True
+
+    def reading(self):
+        """The load, and what it is read against.
+
+        @returns dict with `one`, `five`, `fifteen` and `cores`, or None while
+          no cores have been read.
+
+        The core count travels with the figures because they mean nothing
+        without it: 4.0 is a board working flat out on four cores and one
+        four times too busy for one.
+        """
+        with self.lock:
+            if not self.started:
+                return None
+            return {"one": self.one, "five": self.five, "fifteen": self.fifteen,
+                    "cores": len(self.last)}
+
+
 #: The sampler `/api/activity` answers from, which everybody asking that route
 #: shares.
 _SHARED = Sampler()
+
+#: The load, one for the service, which `keep_the_load` feeds and every
+#: reading reads.
+_LOAD = LoadAverage()
+
+#: Whether `keep_the_load` has started its thread, and the lock that makes
+#: starting it once safe.
+_KEEPING = False
+_STARTING = threading.Lock()
+
+
+def sample_the_load(now):
+    """Takes one sample of the load from `/proc/stat`.
+
+    @param now - The time in seconds on the monotonic clock.
+    """
+    _LOAD.update(now, _cpu_times())
+
+
+def keep_the_load():
+    """Starts the thread that samples the load every LOAD_SAMPLE_SECONDS.
+
+    Once per service. It lives as long as the service does, and a daemon
+    thread is what lets the service stop without waiting for it. Reading
+    `/proc/stat` is the cheapest reading here, so a sample every five seconds
+    costs nothing worth measuring.
+    """
+    global _KEEPING
+    with _STARTING:
+        if _KEEPING:
+            return
+        _KEEPING = True
+    threading.Thread(target=_keeping, name="load", daemon=True).start()
+
+
+def _keeping():
+    """Samples the load for as long as the service runs."""
+    while True:
+        sample_the_load(time.monotonic())
+        time.sleep(LOAD_SAMPLE_SECONDS)
 
 
 def readings():
@@ -166,11 +316,12 @@ def readings():
 
 
 def forget():
-    """Throws the shared sample and the process number away, so a test starts
-    from the state a service that has just come up is in."""
-    global _PID, _LOOKED_AT
+    """Throws the shared sample, the load and the process number away, so a
+    test starts from the state a service that has just come up is in."""
+    global _PID, _LOOKED_AT, _LOAD
     _SHARED.last_cores = None
     _SHARED.last_ticks = None
+    _LOAD = LoadAverage()
     _PID = None
     _LOOKED_AT = None
 
@@ -228,34 +379,45 @@ def _busy(now, before):
     if not before:
         return None
 
-    percentages = []
-    for name in sorted(now):
-        busy, total = now[name]
-        was_busy, was_total = before.get(name, (busy, total))
-        spent = total - was_total
-        if spent <= 0:
-            percentages.append(0.0)
-            continue
-        percentages.append(round((busy - was_busy) * 100 / spent, 1))
-    return percentages
+    return [round(_busy_share(before.get(name, now[name]), now[name]) * PERCENT, 1)
+            for name in sorted(now)]
+
+
+def _busy_share(before, after):
+    """How much of the time between two readings a core was busy.
+
+    @param before - (busy ticks, total ticks) at the first reading.
+    @param after - The same at the second.
+    @returns float from BUSY_SHARE_LEAST to BUSY_SHARE_MOST, and
+      BUSY_SHARE_LEAST where no time passed between the two.
+    """
+    spent = after[1] - before[1]
+    if spent <= 0:
+        return BUSY_SHARE_LEAST
+    share = (after[0] - before[0]) / spent
+    return min(max(share, BUSY_SHARE_LEAST), BUSY_SHARE_MOST)
+
+
+def _weighted(figure, busy, interval, constant):
+    """Moves a load figure towards a sample.
+
+    @param figure - The figure so far.
+    @param busy - The cores' busy shares added up over the sample.
+    @param interval - How many seconds the sample covers.
+    @param constant - The figure's time constant in seconds, one of
+      LOAD_ONE_MINUTE_SECONDS, LOAD_FIVE_MINUTES_SECONDS and
+      LOAD_FIFTEEN_MINUTES_SECONDS.
+    @returns The figure after the sample. The old one weighs
+      exp(-interval / constant), so a sample that lasts the time constant
+      makes up 1 - 1/e of it.
+    """
+    kept = math.exp(-interval / constant)
+    return figure * kept + busy * (1 - kept)
 
 
 def _load():
-    """The three load averages, and what they should be read against.
-
-    @returns dict with `one`, `five`, `fifteen` and `cores`, or None.
-
-    The core count travels with them because the figures mean nothing without
-    it: 4.0 is a machine working flat out on four cores and a machine four
-    times oversubscribed on one.
-    """
-    try:
-        fields = LOADAVG.read_text().split()
-        one, five, fifteen = (float(field) for field in fields[:3])
-    except (OSError, ValueError):
-        return None
-    return {"one": one, "five": five, "fifteen": fifteen,
-            "cores": os.cpu_count()}
+    """@returns The load as `LoadAverage.reading` answers it."""
+    return _LOAD.reading()
 
 
 def _emulator(ticks, before, seconds):

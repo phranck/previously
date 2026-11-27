@@ -83,17 +83,26 @@ nx-field {
   background: var(--live);
 }
 
+/* The words' line lifted by --cap-lift from above and given back below, so
+   the capitals stand in the middle of the face and the button keeps its
+   height. */
 button {
   font: var(--text-size) var(--font);
   color: var(--black);
   background: var(--light);
-  padding: 3px 14px;
+  padding: calc(var(--button-pad-block) - var(--cap-lift)) var(--button-pad-inline)
+           calc(var(--button-pad-block) + var(--cap-lift));
   cursor: pointer;
 }
-/* Pressed, a button wears the sunken edge instead. */
-button:active {
+/* Pressed, a button wears the sunken edge instead. Only one that can be
+   pressed: browsers match :active on a disabled button while the mouse is held
+   on it, and the sunken edge would then say it took a click it never gets. */
+button:not(:disabled):active {
   border-image: var(--sunken);
-  padding: 4px 13px 2px 15px;
+  padding: calc(var(--button-pad-block) - var(--cap-lift) + var(--button-press))
+           calc(var(--button-pad-inline) - var(--button-press))
+           calc(var(--button-pad-block) + var(--cap-lift) - var(--button-press))
+           calc(var(--button-pad-inline) + var(--button-press));
 }
 
 /* One that cannot be pressed, dimmed rather than taken away. The same gray a
@@ -107,7 +116,7 @@ button:disabled { color: var(--dark); cursor: default; }
    focus-visible rather than focus, so a button that was clicked does not keep
    a ring round it: the browser draws one on a click too, and on a panel whose
    only other marking is position that ring reads as naming the default. */
-button:focus-visible { outline: 1px solid var(--black); outline-offset: 1px; }
+button:focus-visible { outline: var(--focus-ring) solid var(--black); outline-offset: var(--focus-gap); }
 
 /* The button carrying a block's purpose is the last one in the row and is
    marked by standing there, which is the only marking the Panels chapter gives
@@ -121,7 +130,7 @@ button:focus-visible { outline: 1px solid var(--black); outline-offset: 1px; }
 .buttons {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
+  gap: var(--buttons-gap);
   margin-top: 19px;
   flex: 0 0 auto;
 }
@@ -133,7 +142,7 @@ button:focus-visible { outline: 1px solid var(--black); outline-offset: 1px; }
    */
 nx-window:not([fixed]) .buttons:last-child { padding-bottom: var(--pane-pad); }
 
-.note { margin: 8px 0 0; font-size: 11px; flex: 0 0 auto; }
+.note { margin: 8px 0 0; font-size: var(--note-size); flex: 0 0 auto; }
 /* A note with nothing in it takes no room at all. Its margin would otherwise
    hold a gap open under whatever is above it, which in the File Viewer is the
    band that has to reach the resize bar. */
@@ -161,7 +170,7 @@ nx-window:not([fixed]) .buttons:last-child { padding-bottom: var(--pane-pad); }
   gap: 7px;
   padding: 2px 6px;
   background: var(--notice);
-  border: 1px solid;
+  border: var(--edge-border) solid;
   border-image: var(--sunken);
   font-weight: bold;
   text-align: center;

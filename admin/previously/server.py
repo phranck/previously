@@ -80,6 +80,29 @@ BOARD_OPERATIONS = {
     "/api/pi/poweroff": "poweroff",
 }
 
+#: Where a shell session is opened: a GET whose WebSocket handshake `_terminal`
+#: turns into a connection to this machine's own SSH server.
+TERMINAL_ROUTE = "/api/terminal"
+
+#: Where the Installer reads and asks. A GET says what is on the card and
+#: what is happening, and a POST leaves a request for the privileged helper.
+SETUP_ROUTE = "/api/setup"
+
+#: What the shared interface may offer here, as the member `capabilities` of
+#: `/api/status` and `/api/setup` carries it: `terminal`, True, for the
+#: Terminal on `TERMINAL_ROUTE`; `software`, False, because this service has
+#: no software catalog on `GET /api/software`, so the page offers no Software
+#: module; `dimension_rom`, False, because this service has no bundled
+#: NeXTdimension ROM on `GET /api/dimension-rom`, so the Config Editor shows no
+#: ROM group; and `setup`, the jobs the POST of `SETUP_ROUTE` takes, for which the
+#: Installer offers a button each. This service answers the Terminal's and the
+#: Installer's routes on every machine it runs on, and its POST takes every job
+#: in `setup.JOBS`. The kernel's admin answers the same member from the routes
+#: it registers, `interface/admin-frame/capabilities.hpp`, and
+#: `tests/test_server.py` holds this one to the routes here.
+CAPABILITIES = {
+    "terminal": True, "software": False, "dimension_rom": False, "setup": list(setup.JOBS)}
+
 #: Copying a disk and putting a copy back, by the job the privileged helper
 #: knows them as. Two gigabytes each way, so neither is done here: the request
 #: is left and the helper does the work.
@@ -167,6 +190,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
     #: attribute because there is one server, and http.server makes a handler
     #: per request.
     terminals = threading.Lock()
+    #: The process main() forked before any server or background thread. It is
+    #: passed explicitly to every terminal session; a request never forks.
+    terminal_helper = None
     #: The streams of readings that are open, for the same reason.
     streams = StreamCount()
     server_version = "previously/" + VERSION
@@ -235,7 +261,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 config.slots(self.settings.previous_config)))
         if route == "/api/machine/settled":
             return self._settled_configuration()
-        if route == "/api/setup":
+        if route == SETUP_ROUTE:
             return self._json(self._setup())
         if route == "/api/update":
             # Opening the window that shows this asks GitHub again; the poll
@@ -256,14 +282,20 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if route == "/api/session":
             # How short and how long a password may be travel with the answer,
             # so the panel that asks for one says the rule that will actually be
-            # applied rather than a copy of it.
+            # applied rather than a copy of it. A claimed machine whose hash
+            # cannot be read fails closed rather than looking unclaimed.
+            try:
+                if self.password and self.password.claimed:
+                    self.password.validate()
+            except (OSError, ValueError):
+                return self._json({"error": "password unreadable"}, status=503)
             return self._json({
                 "claimed": bool(self.password and self.password.claimed),
                 "signed_in": self._signed_in(),
                 "smallest": SMALLEST,
                 "largest": LARGEST,
             })
-        if route == "/api/terminal":
+        if route == TERMINAL_ROUTE:
             return self._terminal()
         if route == "/api/screen":
             return self._screen()
@@ -313,7 +345,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self._remove_configuration()
         if route == "/api/picture/delete":
             return self._delete_picture()
-        if route == "/api/setup":
+        if route == SETUP_ROUTE:
             return self._ask_to_set_up()
         if route == "/api/update":
             return self._ask_to_update()
@@ -509,6 +541,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self.settings.previous_config, age,
             state_directory=self.settings.state_directory)
         answer["ready"] = self._ready(answer["configuration"] is not None)
+        answer["capabilities"] = dict(CAPABILITIES)
         return answer
 
     def _ready(self, configured):
@@ -690,6 +723,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             "needs": systems.ROOM_BYTES,
             "room": systems.room_beside(disks),
             "progress": kiosk.setting_up(self.settings.setup_directory),
+            # The same member the status carries, so the Installer knows from
+            # either answer whether it may ask for an installation.
+            "capabilities": dict(CAPABILITIES),
         }
 
     def _ask_to_set_up(self):
@@ -942,7 +978,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             # A browser that connects and says nothing would otherwise hold
             # the one session there is for as long as it liked.
             self.connection.settimeout(terminal.FIRST_WORD_SECONDS)
-            session = terminal.open_for(connection)
+            session = terminal.open_for(connection, self.terminal_helper)
             if session is None:
                 return connection.close()
             self.connection.settimeout(None)
@@ -1194,8 +1230,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
         """
         if self.password is None:
             return self._json({"error": "nowhere to keep it"}, status=503)
-        if self.password.claimed and not self._signed_in():
-            return self._json({"error": "password required"}, status=403)
+        try:
+            if self.password.claimed:
+                self.password.validate()
+                if not self._signed_in():
+                    return self._json({"error": "password required"}, status=403)
+        except (OSError, ValueError):
+            return self._json({"error": "password unreadable"}, status=503)
 
         typed = (self._sent() or {}).get("password")
         if not acceptable(typed):
@@ -1294,9 +1335,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
         The pictures, the faces and the one library are given a day, because
         they change when a new package is installed and at no other time. The
-        page, the script and the stylesheet are given none: they change on
-        every build, and being told 304 costs a few bytes on a connection that
-        is already open.
+        page, the script, the stylesheet and the catalogs in `lang/` are given
+        none: they change on every build, and a catalog kept from an older
+        build would leave every sentence the newer script added in English.
+        Being told 304 costs a few bytes on a connection that is already open.
         """
         target = safe_path(WEB_ROOT, route)
         if target is None or not target.is_file():
@@ -1401,22 +1443,29 @@ def names_this_machine(host):
     return name in {"localhost", own, short, short + ".local"}
 
 
-def serve(settings, password=None):
+def serve(settings, password=None, terminal_helper=None):
     """Runs the service until it is stopped.
 
     @param settings - Settings, which says where to bind and what to read.
     @param password - Password, or None. Without one, every change is refused.
+    @param terminal_helper - The terminal.Helper main() created before this
+      call. Required, so the service can never create one after threads exist.
+    @raises ValueError where no helper was passed.
 
     The sessions and the attempt count are made here rather than handed in,
     because both are this run's own: a restart signs everybody out and forgets
     who was guessing.
     """
+    if terminal_helper is None:
+        raise ValueError("a prefork terminal helper is required")
     Handler.settings = settings
     Handler.password = password
+    Handler.terminal_helper = terminal_helper
     Handler.sessions = Sessions()
     Handler.attempts = Attempts()
     address = (settings.address, settings.port)
     updates.watch(settings.state_directory)
+    activity.keep_the_load()
     with http.server.ThreadingHTTPServer(address, Handler) as httpd:
         print("previously %s on http://%s:%d"
               % (VERSION, settings.address, settings.port), flush=True)

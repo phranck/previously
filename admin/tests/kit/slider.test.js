@@ -56,3 +56,21 @@ test("a slider filled in before it is on the page is drawn when it arrives", () 
                    { unit: "MB", ticks: ["4", "16", "32", "64"], chosen: ["32"], now: "2" });
   assert.equal(slider.value, 32);
 });
+
+test("a disabled slider takes no keys and no focus until it is enabled again", () => {
+  const slider = lay(`<nx-slider disabled></nx-slider>`);
+  slider.options = STEPS;
+  slider.value = 32;
+  const right = () => slider.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+
+  right();
+  assert.equal(slider.value, 32);
+  assert.equal(slider.tabIndex, -1);
+  assert.equal(slider.getAttribute("aria-disabled"), "true");
+
+  slider.removeAttribute("disabled");
+  right();
+  assert.equal(slider.value, 64);
+  assert.equal(slider.tabIndex, 0);
+  assert.equal(slider.getAttribute("aria-disabled"), null);
+});

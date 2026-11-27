@@ -1,4 +1,4 @@
-"""The three edges are what design/edges.py draws, and nothing draws an edge
+"""The edges are what design/edges.py draws, and nothing draws an edge
 the way that comes apart.
 
 They are generated from the grays in design/kit/base.css, and a picture edited
@@ -74,11 +74,11 @@ def test_the_drawer_is_where_the_tests_look_for_it():
     assert DRAWER.is_file()
 
 
-@pytest.mark.parametrize("name", ["sunken", "raised", "groove"])
-def test_each_edge_is_what_the_drawer_says(edges, name):
-    served = edges.path(name).read_text(encoding="utf-8")
+def test_each_edge_is_what_the_drawer_says(edges):
+    stale = [name for name in edges.EDGES
+             if edges.path(name).read_text(encoding="utf-8") != edges.drawing(name)]
 
-    assert served == edges.drawing(name), "run design/edges.py"
+    assert stale == [], "run design/edges.py"
 
 
 def resolved(text, properties):

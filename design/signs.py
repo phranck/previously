@@ -8,7 +8,17 @@ extract.py takes out of the disk image as stop.png. A notification is an
 error, an alert or a piece of information, so the other two are drawn here as
 the road signs that go with it: the blue information sign and the warning
 triangle. They go into ../admin/web/parts/ as sign-info.svg and
-sign-alert.svg. Nothing there is edited by hand.
+sign-alert.svg, and the warning triangle as sign-alert.png as well, painted
+from the same shapes. Nothing there is edited by hand.
+
+The PNG file is what the F12 menu's mockup and the kernel of the bare metal
+fork show, pixel for pixel. Its pixels are the ones WebKit paints the SVG
+with, 2928 of 2928 measured with Playwright 1.64.1's WebKit on 2026-11-03,
+under three rules painted() follows: a fill takes the pixels whose middle
+lies inside it or on its edge; a stroke wider than a pixel, joined round,
+takes every pixel whose square it comes nearer to than half its width; and a
+stroke a pixel wide takes one pixel a row, or a column where it runs flatter
+than steep, the one that holds the line at that row's or column's middle.
 
 Both are drawn the way the stop sign is. The canvas is the stop sign's own 61
 by 48, and the sign stands where it stands in it, 45 pixels across from the
@@ -19,7 +29,12 @@ stop.png. The blue is not NeXT's, which had none: it is the darkest blue that
 still reads as an information sign beside that red.
 """
 
+import dataclasses
+import io
+import math
 import pathlib
+
+from PIL import Image, ImageColor
 
 HERE = pathlib.Path(__file__).parent
 #: Where the drawings go: the folder the admin serves its pictures from.
@@ -39,6 +54,48 @@ RIM = "#aaa"
 #: The stop sign's red, read off stop.png.
 RED = "#770011"
 BLUE = "#10377a"
+
+#: A stroke a pixel wide, which takes one pixel a row or a column.
+HAIRLINE = 1
+#: A pixel's middle, half a pixel in from its edges.
+MIDDLE = 0.5
+#: How near a pixel's middle may lie to an edge and count as on it.
+ON_EDGE = 1e-9
+#: What a PNG file's pixel is where nothing is painted: clear.
+CLEAR = (0, 0, 0, 0)
+#: A painted pixel's opacity: whole.
+OPAQUE = 255
+
+
+@dataclasses.dataclass(frozen=True)
+class Polygon:
+    """A polygon filled and stroked in one color, its corners joined round,
+    as SVG's polygon with stroke-linejoin="round" draws it."""
+
+    #: Its corners, (across, down) in the sign's pixels, in order.
+    points: tuple
+    #: Its color, as "#rgb" or "#rrggbb".
+    color: str
+    #: Its stroke's width in pixels: 0, the default, for none, HAIRLINE, or
+    #: wider.
+    width: float = 0
+    #: Whether its inside is filled too; True by default.
+    filled: bool = True
+    #: How far it is moved, (across, down); None, the default, for not at all.
+    shift: tuple = None
+
+
+@dataclasses.dataclass(frozen=True)
+class Rect:
+    """A rectangle filled in one color."""
+
+    #: Its left column, its top row, its width and its height, in pixels.
+    x: int
+    y: int
+    width: int
+    height: int
+    #: Its color, as "#rgb" or "#rrggbb".
+    color: str
 
 
 def behind_and_face(shape, face):
@@ -72,33 +129,192 @@ def info():
     ]
 
 
-def alert():
+def alert_shapes():
     """A triangle with rounded corners in the stop sign's red, its white face
-    and a black exclamation mark.
+    and a black exclamation mark, as shapes.
 
     The corners are rounded by drawing each triangle a few pixels in from where
     it ends and stroking it in its own color with round joins, which rounds the
     corners by half the stroke and leaves the sides straight.
     """
-    corners = "24,7 42,41 6,41"
-
-    def rounded(points, color, width, shift=None, fill=True):
-        painted = color if fill else "none"
-        return (f'<polygon points="{points}" fill="{painted}" stroke="{color}"'
-                f' stroke-width="{width}" stroke-linejoin="round"{moved(shift)}/>')
-
+    corners = ((24, 7), (42, 41), (6, 41))
     return [
-        *behind_and_face(lambda fill, shift: rounded(corners, fill, 8, shift), RED),
-        rounded("24,8.5 41.5,40.5 6.5,40.5", RIM, 1, fill=False),
-        rounded("24,16.5 35,36.5 13,36.5", WHITE, 4),
-        f'<g fill="{BLACK}">'
-        '<rect x="22" y="21" width="4" height="10"/>'
-        '<rect x="22" y="33" width="4" height="3"/></g>',
+        *behind_and_face(lambda fill, shift: Polygon(corners, fill, 8, shift=shift), RED),
+        Polygon(((24, 8.5), (41.5, 40.5), (6.5, 40.5)), RIM, HAIRLINE, filled=False),
+        Polygon(((24, 16.5), (35, 36.5), (13, 36.5)), WHITE, 4),
+        Rect(22, 21, 4, 10, BLACK),
+        Rect(22, 33, 4, 3, BLACK),
     ]
+
+
+def number(value):
+    """@returns str, a number as the drawing writes it: 24, 8.5."""
+    return format(value, "g")
+
+
+#: What ends a group of rectangles in the drawing.
+GROUP_END = "</g>"
+
+
+def polygon_element(shape):
+    """@returns str, a polygon as the drawing's element."""
+    points = " ".join(f"{number(across)},{number(down)}" for across, down in shape.points)
+    fill = shape.color if shape.filled else "none"
+    return (f'<polygon points="{points}" fill="{fill}" stroke="{shape.color}"'
+            f' stroke-width="{number(shape.width)}" stroke-linejoin="round"'
+            f"{moved(shape.shift)}/>")
+
+
+def elements(shapes):
+    """@returns list of str, the drawing's elements for SHAPES: each polygon
+    on its own, and each run of rectangles of one color in a group of that
+    fill."""
+    written = []
+    for shape in shapes:
+        if isinstance(shape, Polygon):
+            written.append(polygon_element(shape))
+            continue
+        rect = (f'<rect x="{shape.x}" y="{shape.y}" width="{shape.width}"'
+                f' height="{shape.height}"/>')
+        group = f'<g fill="{shape.color}">'
+        if written and written[-1].startswith(group):
+            written[-1] = written[-1][:-len(GROUP_END)] + rect + GROUP_END
+        else:
+            written.append(group + rect + GROUP_END)
+    return written
+
+
+def alert():
+    """The warning triangle's drawing (alert_shapes())."""
+    return elements(alert_shapes())
 
 
 #: Every sign, by the name its file carries after `sign-`.
 SIGNS = {"info": info, "alert": alert}
+#: The signs painted into a PNG file as well, by the same name, each with
+#: its shapes.
+PICTURED = {"alert": alert_shapes}
+
+
+def to_line(point, start, end):
+    """@returns float, how far POINT lies from the line from START to END."""
+    across, down = end[0] - start[0], end[1] - start[1]
+    length = across * across + down * down
+    share = 0.0
+    if length:
+        share = ((point[0] - start[0]) * across + (point[1] - start[1]) * down) / length
+    share = max(0.0, min(1.0, share))
+    return math.hypot(point[0] - start[0] - share * across, point[1] - start[1] - share * down)
+
+
+def crossing(first, second):
+    """@returns bool, whether two lines, each (start, end), meet."""
+    (a, b), (c, d) = first, second
+
+    def side(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+
+    sides = (side(a, b, c), side(a, b, d), side(c, d, a), side(c, d, b))
+    if not any(sides):
+        # On one straight line: they meet where they overlap, across and down.
+        return all(max(min(a[axis], b[axis]), min(c[axis], d[axis]))
+                   <= min(max(a[axis], b[axis]), max(c[axis], d[axis])) for axis in (0, 1))
+    return sides[0] * sides[1] <= 0 and sides[2] * sides[3] <= 0
+
+
+def to_square(column, row, start, end):
+    """@returns float, how near the line from START to END comes to the pixel
+    at COLUMN and ROW, the square from (COLUMN, ROW) to one past both."""
+    corners = ((column, row), (column + 1, row), (column + 1, row + 1), (column, row + 1))
+    edges = [(corner, corners[(index + 1) % len(corners)]) for index, corner in enumerate(corners)]
+    within = all(column <= point[0] <= column + 1 and row <= point[1] <= row + 1
+                 for point in (start, end))
+    if within or any(crossing((start, end), edge) for edge in edges):
+        return 0.0
+    from_corners = min(to_line(corner, start, end) for corner in corners)
+    from_ends = min(math.hypot(max(column - point[0], 0, point[0] - column - 1),
+                               max(row - point[1], 0, point[1] - row - 1))
+                    for point in (start, end))
+    return min(from_corners, from_ends)
+
+
+def holds(point, corners):
+    """@returns bool, whether POINT lies inside the polygon CORNERS, by the
+    even-odd rule, or on one of its edges."""
+    inside = False
+    for index, start in enumerate(corners):
+        end = corners[(index + 1) % len(corners)]
+        if to_line(point, start, end) < ON_EDGE:
+            return True
+        if (start[1] > point[1]) != (end[1] > point[1]):
+            slope = (end[0] - start[0]) / (end[1] - start[1])
+            if start[0] + (point[1] - start[1]) * slope > point[0]:
+                inside = not inside
+    return inside
+
+
+def hairline(lines, size):
+    """@returns set of (column, row), the pixels a stroke a pixel wide along
+    LINES takes in a canvas of SIZE: one a row where a line runs steeper
+    than flat, the one holding it at the row's middle, and one a column
+    where it runs flatter."""
+    width, height = size
+    taken = set()
+    for start, end in lines:
+        across, down = end[0] - start[0], end[1] - start[1]
+        if abs(down) >= abs(across) and down:
+            low, high = sorted((start[1], end[1]))
+            taken.update((math.floor(start[0] + (row + MIDDLE - start[1]) * across / down), row)
+                         for row in range(height) if low <= row + MIDDLE <= high)
+        elif across:
+            low, high = sorted((start[0], end[0]))
+            taken.update((column,
+                          math.floor(start[1] + (column + MIDDLE - start[0]) * down / across))
+                         for column in range(width) if low <= column + MIDDLE <= high)
+    return taken
+
+
+def painted(shape, size, offset=(0, 0)):
+    """@returns set of (column, row), the pixels of a canvas of SIZE a shape
+    takes, moved by OFFSET and by its own shift, under the rules the module's
+    docstring names. Raises ValueError for a stroke thinner than a pixel."""
+    width, height = size
+    if isinstance(shape, Rect):
+        left, top = shape.x + offset[0], shape.y + offset[1]
+        return {(column, row)
+                for column in range(max(left, 0), min(left + shape.width, width))
+                for row in range(max(top, 0), min(top + shape.height, height))}
+    if 0 < shape.width < HAIRLINE:
+        raise ValueError("a stroke %r wide, where only strokes of a pixel and wider are painted"
+                         % shape.width)
+    shift = shape.shift or (0, 0)
+    corners = [(across + offset[0] + shift[0], down + offset[1] + shift[1])
+               for across, down in shape.points]
+    lines = list(zip(corners, corners[1:] + corners[:1]))
+    taken = hairline(lines, size) if shape.width == HAIRLINE else set()
+    for row in range(height):
+        for column in range(width):
+            if shape.filled and holds((column + MIDDLE, row + MIDDLE), corners):
+                taken.add((column, row))
+            elif shape.width > HAIRLINE:
+                nearest = min(to_square(column, row, start, end) for start, end in lines)
+                if nearest < shape.width / 2:
+                    taken.add((column, row))
+    return {(column, row) for column, row in taken if 0 <= column < width and 0 <= row < height}
+
+
+def picture(name):
+    """@returns bytes, one sign painted into a PNG file from its shapes: each
+    shape's pixels in its color, opaque, over what was painted before it, and
+    clear where nothing is."""
+    image = Image.new("RGBA", CANVAS, CLEAR)
+    for shape in PICTURED[name]():
+        color = (*ImageColor.getrgb(shape.color), OPAQUE)
+        for pixel in painted(shape, CANVAS, (LEFT, 0)):
+            image.putpixel(pixel, color)
+    buffer = io.BytesIO()
+    image.save(buffer, "PNG")
+    return buffer.getvalue()
 
 
 def drawing(name):
@@ -117,11 +333,19 @@ def path(name):
     return PARTS / f"sign-{name}.svg"
 
 
+def picture_path(name):
+    """@returns pathlib.Path of one sign's PNG file."""
+    return PARTS / f"sign-{name}.png"
+
+
 def main():
     drawn = {name: drawing(name) for name in SIGNS}
     for name, document in drawn.items():
         path(name).write_text(document)
-    print("wrote " + ", ".join(path(name).name for name in drawn))
+    for name in PICTURED:
+        picture_path(name).write_bytes(picture(name))
+    written = [path(name).name for name in drawn] + [picture_path(name).name for name in PICTURED]
+    print("wrote " + ", ".join(written))
 
 
 if __name__ == "__main__":

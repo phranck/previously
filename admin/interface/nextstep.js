@@ -7,6 +7,7 @@
  *
  *   base                               the tokens, the reset and the two edges
  *   desk                               what the desk remembers, and the gestures
+ *   keys                               the keyboard of a composite control: one stop for Tab, and arrows
  *   nx-window                          a frame that drags, resizes, closes and remembers
  *   nx-menu, nx-menu-item              the menu, and the entries that open windows
  *   nx-popup                           a button that brings up a list of choices while it is held
@@ -18,6 +19,11 @@
  *   nx-viewer                          the File Viewer, as four bands in one window
  *   panel                              nx-portrait, nx-row and nx-field, for an info panel
  *   switches                           the switch and the radio button, on the browser's own inputs
+ *   field                              a text field, white, sunken and a line tall
+ *   group                              a titled group, its name set into the groove round it
+ *   list                               a selection list in NeXT's light gray, the chosen row white
+ *   browser                            a browser's titled columns and folder arrows, as the Open panel has them
+ *   choices                            a row of raised cells, the chosen one white, and how the keyboard and assistive technology choose among cells and rows
  *   nx-slider                          a knob in a trough, moving between the steps it is given
  *   nx-chart                           a history of readings as columns of lamps, the newest on the right
  *   nx-leds                            a row of lamps lighting from the left, for a share of something
@@ -107,13 +113,13 @@ function setDeskScale(scale) {
 }
 
 /**
- * Brings any window that is off the desk back onto it, and makes any that is
+ * Brings any window that is off the desk back onto it, as far as
+ * `heldOnTheDesk()` holds a window carried there, and makes any that is
  * larger than the desk as large as the desk, starting at its edge, which is
  * what keeps its resize bar where a pointer can reach it. A fixed window has
  * no bar and keeps its size.
  */
 function gatherWindows() {
-  const room = deskRoom();
   for (const window_ of document.querySelectorAll("nx-window")) {
     if (window_.hidden) continue;
     let changed = false;
@@ -130,8 +136,7 @@ function gatherWindows() {
         changed = true;
       }
     }
-    const left = Math.min(window_.offsetLeft, Math.max(0, room.width - 90));
-    const top = Math.min(window_.offsetTop, Math.max(0, room.height - 40));
+    const { left, top } = heldOnTheDesk(window_.offsetLeft, window_.offsetTop);
     if (left !== window_.offsetLeft || top !== window_.offsetTop) {
       window_.style.left = left + "px";
       window_.style.top = top + "px";
@@ -244,6 +249,21 @@ function showArt(el, name) {
   el.style.backgroundImage = "var(--" + name + ")";
 }
 
+
+/**
+ * Puts a picture from an address where an icon would be, whole and centered.
+ * @param {HTMLElement} el - What carries it.
+ * @param {string} address - Where the picture is: a path on this host or a
+ *   data address.
+ *
+ * Written as a CSS string, so a quote or a backslash in the address is a
+ * character of it rather than the end of it.
+ */
+function showPicture(el, address) {
+  el.style.backgroundImage = "url(" + JSON.stringify(address) + ")";
+  el.classList.add("picture");
+}
+
 /**
  * Runs a pointer gesture and reports the result when it ends.
  * @template Start
@@ -309,6 +329,33 @@ function gesture(handle, onMove, onStart, onEnd) {
   });
 }
 
+/** How much of something carried about the desk stays on it across, at the
+ *  least, in the desk's pixels: enough of a window's or the menu's title bar
+ *  left of the right edge to take hold of again, and to keep it from going
+ *  wholly behind the dock. */
+const HELD_ACROSS_PX = 90;
+
+/** How much stays on the desk down, at the least: above the bottom edge, a
+ *  little more than a title bar's 21 pixels, so the bar a window is carried
+ *  by stays whole on the screen. */
+const HELD_DOWN_PX = 24;
+
+/**
+ * Where something carried about the desk may stand, which is where the
+ * pointer, the keyboard and a page that loads all hold a window and the menu.
+ * @param {number} left - Where its left edge would go, in the desk's pixels.
+ * @param {number} top - Where its top edge would go.
+ * @returns {{left: number, top: number}} The same, never past the top or left
+ *   edge, and with `HELD_ACROSS_PX` and `HELD_DOWN_PX` of it still on the desk.
+ */
+function heldOnTheDesk(left, top) {
+  const room = deskRoom();
+  return {
+    left: Math.max(0, Math.min(left, room.width - HELD_ACROSS_PX)),
+    top: Math.max(0, Math.min(top, room.height - HELD_DOWN_PX)),
+  };
+}
+
 /**
  * Moves an element by its handle, and settles it where it was let go.
  *
@@ -326,10 +373,9 @@ function gesture(handle, onMove, onStart, onEnd) {
 function draggable(element, handle, { onGrab, onSettled } = {}) {
   gesture(handle,
     (point, start) => {
-      /* Never past the top or left edge, and never wholly behind the dock. */
-      const room = deskRoom();
-      start.left = Math.max(0, Math.min(point.x - start.grabX, room.width - 90));
-      start.top = Math.max(0, Math.min(point.y - start.grabY, room.height - 24));
+      const held = heldOnTheDesk(point.x - start.grabX, point.y - start.grabY);
+      start.left = held.left;
+      start.top = held.top;
       element.style.transform =
         `translate(${start.left - start.fromLeft}px, ${start.top - start.fromTop}px)`;
     },
@@ -380,10 +426,11 @@ addEventListener("selectstart", (event) => {
 /* --- the letters beside the menu entries ---------------------------------
 
    NeXTSTEP drew those for Command key shortcuts. Command and Control both
-   belong to the browser here, so the letter acts on its own, and three
+   belong to the browser here, so the letter acts on its own, and four
    conditions keep that from being a nuisance: nothing held down, nothing being
-   typed into, and no panel up, because a panel has a keyboard of its own and
-   two answers to give with it.
+   typed into, no panel up, because a panel has a keyboard of its own and two
+   answers to give with it, and no context menu or pop-up list holding the
+   keyboard, because a key pressed there is meant for the column in front.
 
    A context menu is left out. Its entries act on whatever was right clicked,
    and a key press has nothing under the pointer.
@@ -398,6 +445,7 @@ addEventListener("keydown", (event) => {
   const focused = document.activeElement;
   if (focused?.matches("input, textarea, select")
       || (focused instanceof HTMLElement && focused.isContentEditable)) return;
+  if (focused?.closest("nx-menu[context], .popup-list")) return;
 
   const pressed = event.key.toLowerCase();
   const item = [...document.querySelectorAll(
@@ -608,7 +656,518 @@ function between(start, end, part) {
   return Math.round(start + (end - start) * part);
 }
 
+/* --- the keyboard every composite control shares ------------------------- */
+
+/**
+ * The arrow keys that step down and up a column, and how far each goes:
+ * `ArrowDown` one item on and `ArrowUp` one back. A menu, a pop-up list and
+ * the dock are columns, and a pop-up button opens its list on either key.
+ * @type {Readonly<Record<string, number>>}
+ */
+const COLUMN_STEPS = Object.freeze({ ArrowDown: 1, ArrowUp: -1 });
+
+/**
+ * The arrow keys that step along a row, and how far each goes: `ArrowRight`
+ * one item on and `ArrowLeft` one back. The File Viewer's path and the floor
+ * are rows.
+ * @type {Readonly<Record<string, number>>}
+ */
+const ROW_STEPS = Object.freeze({ ArrowRight: 1, ArrowLeft: -1 });
+
+/**
+ * Which way each arrow key looks across a layout that wraps, such as a shelf
+ * whose things run on into a second row. `across` is `true` for the two that
+ * look along a row and `false` for the two that look from row to row, and
+ * `forward` is `true` for right and down and `false` for left and up.
+ * @type {Readonly<Record<string, {across: boolean, forward: boolean}>>}
+ */
+const ARROW_WAYS = Object.freeze({
+  ArrowRight: { across: true, forward: true },
+  ArrowLeft: { across: true, forward: false },
+  ArrowDown: { across: false, forward: true },
+  ArrowUp: { across: false, forward: false },
+});
+
+/** The key that does what one click does, Space, as `KeyboardEvent.key`
+ *  names it. */
+const CLICK_KEY = " ";
+
+/** The key that does what a double click does: Enter. In a menu or a pop-up
+ *  list, where one click already acts, it chooses as Space does. */
+const DOUBLE_CLICK_KEY = "Enter";
+
+/**
+ * What Enter does on an item of a composite control, as `keyThroughItems()`
+ * takes it.
+ * @type {Readonly<{DoubleClick: "dblclick", Click: "click"}>}
+ */
+const EnterDoes = Object.freeze({
+  /** What a double click does, which opens a thing on a shelf and starts the
+   *  application of a tile. The default. */
+  DoubleClick: "dblclick",
+  /** What one click does, for an item one click already acts on, such as a
+   *  choice cell or a row of a list, where a double click means nothing. */
+  Click: "click",
+});
+
+/** The key that does what a right click does, on a keyboard that has one: the
+ *  context menu key, as `KeyboardEvent.key` names it. */
+const CONTEXT_MENU_KEY = "ContextMenu";
+
+/** The key that does what a right click does while Shift is held, which is
+ *  how a keyboard without a context menu key asks for one, every Mac keyboard
+ *  among them: F10. */
+const SHIFTED_CONTEXT_MENU_KEY = "F10";
+
+/** Which button a right click is, as `MouseEvent.button` numbers it: the
+ *  secondary one. */
+const RIGHT_BUTTON = 2;
+
+/** The key that goes to the first item the keyboard may stand on: Home. */
+const FIRST_KEY = "Home";
+
+/** The key that goes to the last item the keyboard may stand on: End. */
+const LAST_KEY = "End";
+
+/** The key that takes away a control that comes and goes, such as a context
+ *  menu: Escape. */
+const ESCAPE_KEY = "Escape";
+
+/** The key that moves on to the next stop of the page: Tab. */
+const TAB_KEY = "Tab";
+
+/**
+ * The attributes that decide whether an item may hold the keyboard, which is
+ * what `holdOneTabStop()` watches for: `hidden`, `disabled`, and `away`, the
+ * menu's word for an entry the page has taken out of it.
+ * @type {readonly string[]}
+ */
+const USABLE_ATTRIBUTES = Object.freeze(["hidden", "disabled", "away"]);
+
+/**
+ * How far one edge may reach past another and still count as beyond it, in
+ * the desk's pixels. One, because a desk drawn at 125 or 150 per cent rounds
+ * edges that touch to a pixel apart either way.
+ */
+const EDGE_SLACK_PX = 1;
+
+/**
+ * The items of a composite control that the keyboard may stand on: showing,
+ * not taken away by the page, and not grayed. A grayed item would do nothing,
+ * so the keyboard passes it by, as the pointer lights nothing on it.
+ * @param {Iterable<Element>} items - Every item of the control.
+ * @returns {HTMLElement[]} Those of them it may stand on, in the same order.
+ */
+function usableItems(items) {
+  return [...items]
+    .filter((item) => item instanceof HTMLElement
+      && !USABLE_ATTRIBUTES.some((attribute) => item.hasAttribute(attribute)))
+    .map((item) => /** @type {HTMLElement} */ (item));
+}
+
+/**
+ * Gives the keyboard to an item and brings it into view inside the scroller
+ * it stands in, if it stands in one.
+ * @param {HTMLElement} item - What takes the keyboard.
+ *
+ * Only that scroller moves, and only as far as it has to. The browser's own
+ * scrolling on focus would move every box around the item as well, the desk
+ * included, and the desk hides its overflow, so a desk scrolled that way stays
+ * scrolled with no bar to bring it back.
+ *
+ * The item comes into view with the room the view leaves around what it holds,
+ * its padding, so the first row comes back to where it stood before anything
+ * was scrolled rather than against the view's edge.
+ */
+function standOnItem(item) {
+  item.focus({ preventScroll: true });
+  const view = item.closest("nx-scroller")?.view;
+  if (!view || !view.contains(item)) return;
+  const shown = deskRect(view);
+  const own = deskRect(item);
+  const air = getComputedStyle(view);
+  const padTop = parseFloat(air.paddingTop) || 0;
+  const padLeft = parseFloat(air.paddingLeft) || 0;
+  view.scrollTop += overhang(own.top - padTop,
+    own.height + padTop + (parseFloat(air.paddingBottom) || 0), shown.top, view.clientHeight);
+  view.scrollLeft += overhang(own.left - padLeft,
+    own.width + padLeft + (parseFloat(air.paddingRight) || 0), shown.left, view.clientWidth);
+}
+
+/**
+ * How far a view has to scroll along one axis to show the whole of an item,
+ * or as much of it as fits, starting with its near edge.
+ * @param {number} start - Where the item begins along that axis.
+ * @param {number} length - How long it is.
+ * @param {number} viewStart - Where the view begins.
+ * @param {number} viewLength - How much of it is showing.
+ * @returns {number} How far to scroll on, negative for back and 0 where the
+ *   item is in view already. Whole pixels, rounded away from the item's
+ *   edge, because a browser keeps a scroll offset in whole pixels and drops
+ *   the fraction, which on a desk drawn at 125 per cent leaves the edge of the
+ *   item a pixel outside the view.
+ */
+function overhang(start, length, viewStart, viewLength) {
+  if (start < viewStart) return Math.floor(start - viewStart);
+  const past = (start + length) - (viewStart + viewLength);
+  return past > 0 ? Math.ceil(Math.min(past, start - viewStart)) : 0;
+}
+
+/**
+ * The item an arrow key reaches from another, by where both are drawn now.
+ * @param {HTMLElement} from - The item the keyboard is on.
+ * @param {string} key - The arrow, as `KeyboardEvent.key` names it.
+ * @param {HTMLElement[]} items - The items it may go to, `from` among them.
+ * @returns {HTMLElement | null} The nearest item that way, or `null` where
+ *   there is none, which leaves the key to the browser.
+ *
+ * For a layout that wraps, where the rows are whatever the width allows. A row
+ * is what the wrapping makes, so Left and Right stay in the row the keyboard
+ * is in and stop at its ends. Up and Down go to the nearest row that way and,
+ * in it, to the item standing nearest the keyboard's column, which may be the
+ * last one of a row that is shorter.
+ *
+ * Measured when the key is pressed, so a window made narrower is answered by
+ * its new rows.
+ */
+function nearestThatWay(from, key, items) {
+  const way = ARROW_WAYS[key];
+  if (!way) return null;
+  const here = deskRect(from);
+  /** Every item that way: how far beyond the keyboard's item it lies, and how
+   *  far its middle stands off the keyboard's row or column.
+   *  @type {{item: HTMLElement, gap: number, aside: number}[]} */
+  const beyond = [];
+  for (const item of items) {
+    if (item === from) continue;
+    const there = deskRect(item);
+    const gap = way.across
+      ? gapBetween(here.left, here.width, there.left, there.width, way.forward)
+      : gapBetween(here.top, here.height, there.top, there.height, way.forward);
+    if (gap < -EDGE_SLACK_PX) continue;
+    const sameRow = there.top < here.top + here.height && there.top + there.height > here.top;
+    if (way.across && !sameRow) continue;
+    const aside = way.across
+      ? Math.abs((there.top + there.height / 2) - (here.top + here.height / 2))
+      : Math.abs((there.left + there.width / 2) - (here.left + here.width / 2));
+    beyond.push({ item, gap, aside });
+  }
+  if (beyond.length === 0) return null;
+  const nearest = Math.min(...beyond.map((candidate) => candidate.gap));
+  return beyond
+    .filter((candidate) => candidate.gap <= nearest + EDGE_SLACK_PX)
+    .reduce((best, candidate) => (candidate.aside < best.aside ? candidate : best))
+    .item;
+}
+
+/**
+ * How far one box lies beyond another along one axis.
+ * @param {number} start - Where the box the keyboard is on begins.
+ * @param {number} length - How long it is.
+ * @param {number} otherStart - Where the other box begins.
+ * @param {number} otherLength - How long that one is.
+ * @param {boolean} forward - `true` to look right or down, `false` to look
+ *   left or up.
+ * @returns {number} The room between the two, negative where they overlap.
+ */
+function gapBetween(start, length, otherStart, otherLength, forward) {
+  return forward
+    ? otherStart - (start + length)
+    : start - (otherStart + otherLength);
+}
+
+/**
+ * The item one step along a row from another, without wrapping around at the
+ * ends.
+ * @param {HTMLElement} from - The item the keyboard is on.
+ * @param {string} key - The arrow, as `KeyboardEvent.key` names it.
+ * @param {HTMLElement[]} items - The items it may go to, in the order of the
+ *   row.
+ * @returns {HTMLElement | null} The next item that way, or `null` for an
+ *   arrow `ROW_STEPS` does not name and at either end, which leaves the key to
+ *   the browser.
+ */
+function stepAlongARow(from, key, items) {
+  return stepAlong(from, key, items, ROW_STEPS);
+}
+
+/**
+ * The item one step down or up a column from another, without wrapping around
+ * at the ends.
+ * @param {HTMLElement} from - The item the keyboard is on.
+ * @param {string} key - The arrow, as `KeyboardEvent.key` names it.
+ * @param {HTMLElement[]} items - The items it may go to, from the top.
+ * @returns {HTMLElement | null} The next item that way, or `null` for an
+ *   arrow `COLUMN_STEPS` does not name and at either end.
+ */
+function stepDownAColumn(from, key, items) {
+  return stepAlong(from, key, items, COLUMN_STEPS);
+}
+
+/**
+ * The item one step from another in a single line of them.
+ * @param {HTMLElement} from - The item the keyboard is on.
+ * @param {string} key - The arrow pressed.
+ * @param {HTMLElement[]} items - The line, in order.
+ * @param {Readonly<Record<string, number>>} steps - Which arrows step along
+ *   it and how far: `ROW_STEPS` or `COLUMN_STEPS`.
+ * @returns {HTMLElement | null} The item that far on, or `null` where the key
+ *   is not one of `steps` or the step runs off either end.
+ */
+function stepAlong(from, key, items, steps) {
+  const step = steps[key];
+  const here = items.indexOf(from);
+  if (step === undefined || here < 0) return null;
+  return items[here + step] ?? null;
+}
+
+/**
+ * Where an arrow key takes the keyboard in a composite control:
+ * `nearestThatWay`, `stepAlongARow` or `stepDownAColumn`.
+ * @typedef {(from: HTMLElement, key: string, items: HTMLElement[]) => HTMLElement | null} ArrowAnswer
+ */
+
+/**
+ * Keeps exactly one item of a composite control in the Tab order, so the
+ * control is one stop however many items it holds, and Tab comes back to the
+ * item the keyboard last stood on.
+ * @param {HTMLElement} host - The control. It hears the keyboard arrive on its
+ *   items and watches them change.
+ * @param {() => HTMLElement[]} items - Every item it holds, usable or not, in
+ *   the order the control reads them.
+ *
+ * The stop is the item the keyboard last stood on while that is still usable,
+ * otherwise an item standing for the same thing, by its `value`, then the
+ * chosen one, then the first usable one. So a shelf drawn anew keeps the stop
+ * on the thing it was on where that thing is still there.
+ *
+ * The keyboard is moved as well, in two cases: off an item that has just been
+ * grayed or hidden, and back into the control where the item that held it was
+ * taken away, which is what happens when the File Viewer shows a folder's
+ * contents in place of the folder's. Anywhere else the keyboard stays where it
+ * is.
+ */
+function holdOneTabStop(host, items) {
+  /** @type {HTMLElement | null} The item the keyboard last stood on here,
+   *  `null` until it has stood on one. */
+  let last = null;
+  /** Whether the keyboard is on one of the items, which it stays while the
+   *  item it is on is taken out of the page. `false` until it arrives. */
+  let holding = false;
+
+  host.addEventListener("focusin", (event) => {
+    const item = event.target;
+    if (!(item instanceof HTMLElement) || !usableItems(items()).includes(item)) return;
+    for (const each of items()) each.tabIndex = each === item ? 0 : -1;
+    last = item;
+    holding = true;
+  });
+  host.addEventListener("focusout", (event) => {
+    const going = event.relatedTarget;
+    if (going instanceof Node && host.contains(going)) return;
+    /* An item taken out of the page while it holds the keyboard is not the
+       keyboard going somewhere else. */
+    if (event.target instanceof Node && !event.target.isConnected) return;
+    holding = false;
+  });
+
+  const keep = () => {
+    const all = items();
+    const usable = usableItems(all);
+    const value = last?.getAttribute("value") ?? null;
+    const stop = (last && usable.includes(last) ? last : undefined)
+      ?? (value === null ? undefined : usable.find((each) => each.getAttribute("value") === value))
+      ?? usable.find((each) => each.hasAttribute("chosen"))
+      ?? usable[0];
+    for (const each of all) each.tabIndex = each === stop ? 0 : -1;
+
+    const focused = document.activeElement;
+    if (focused instanceof HTMLElement && all.includes(focused) && !usable.includes(focused)) {
+      if (stop) standOnItem(stop);
+      else focused.blur();
+      return;
+    }
+    const lost = !focused || focused === document.body || !focused.isConnected;
+    if (holding && lost && last && !last.isConnected) {
+      if (stop) standOnItem(stop);
+      else holding = false;
+    }
+  };
+  new MutationObserver(keep).observe(host, {
+    subtree: true, childList: true, attributes: true, attributeFilter: [...USABLE_ATTRIBUTES],
+  });
+  keep();
+}
+
+/**
+ * Whether a key asks for the context menu of whatever holds the keyboard.
+ * @param {KeyboardEvent} event - The key.
+ * @returns {boolean} `true` for the context menu key, and for F10 with Shift
+ *   held, which is how a keyboard without that key asks.
+ */
+function asksForAContextMenu(event) {
+  return event.key === CONTEXT_MENU_KEY
+    || (event.key === SHIFTED_CONTEXT_MENU_KEY && event.shiftKey);
+}
+
+/**
+ * Raises on an item what a right click in its middle raises: a `contextmenu`
+ * carrying the pointer's coordinates there.
+ * @param {HTMLElement} item - What the keyboard is on.
+ *
+ * So whoever opens a menu on a right click opens it on the keyboard as well,
+ * at the item, without a second listener. The middle is read off
+ * `getBoundingClientRect()`, whose coordinates in WebKit are the ones a
+ * pointer event over that point carries, the desk drawn larger or not.
+ * WebKit as Playwright drives it raises no `contextmenu` of its own for
+ * either key, so the menu comes up once.
+ */
+function rightClick(item) {
+  const box = item.getBoundingClientRect();
+  item.dispatchEvent(new MouseEvent("contextmenu", {
+    bubbles: true, cancelable: true, button: RIGHT_BUTTON,
+    clientX: box.left + box.width / 2, clientY: box.top + box.height / 2,
+  }));
+}
+
+/**
+ * Answers a key pressed on an item of a composite control whose keyboard
+ * mirrors its pointer.
+ * @param {KeyboardEvent} event - The key, pressed on one of its items.
+ * @param {HTMLElement[]} items - The usable items, in the order the control
+ *   reads them, which is the order Home and End go by.
+ * @param {ArrowAnswer} arrows - Where an arrow key goes from the item.
+ * @param {typeof EnterDoes[keyof typeof EnterDoes]} [enter] - What Enter does, one of
+ *   `EnterDoes`. `EnterDoes.DoubleClick` where it is left out.
+ *
+ * Space does what one click on the item does and Enter what `enter` says, by
+ * raising a `click` or a `dblclick` on it, so whoever listens for the pointer
+ * hears the keyboard without a second listener. The context menu key, and
+ * Shift with F10, do what a right click does (`rightClick()`). Home and End
+ * go to the first and the last item. An arrow goes where `arrows` says, and
+ * where it says nowhere the key is left to the browser, which scrolls with
+ * it. So is every key held with Option, Control or Command, which a control
+ * may give a meaning of its own.
+ */
+function keyThroughItems(event, items, arrows, enter = EnterDoes.DoubleClick) {
+  const here = event.target;
+  if (!(here instanceof HTMLElement) || !items.includes(here)) return;
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
+
+  if (asksForAContextMenu(event)) {
+    event.preventDefault();
+    rightClick(here);
+    return;
+  }
+
+  if (event.key === CLICK_KEY || (event.key === DOUBLE_CLICK_KEY && enter === EnterDoes.Click)) {
+    event.preventDefault();
+    here.click();
+    return;
+  }
+  if (event.key === DOUBLE_CLICK_KEY) {
+    event.preventDefault();
+    here.dispatchEvent(new MouseEvent("dblclick", { bubbles: true, cancelable: true, detail: 2 }));
+    return;
+  }
+
+  const next = event.key === FIRST_KEY ? items[0]
+    : event.key === LAST_KEY ? items[items.length - 1]
+      : arrows(here, event.key, items);
+  if (!next) return;
+  event.preventDefault();
+  standOnItem(next);
+}
+
+/**
+ * Gives a composite control the keyboard: one stop in the Tab order, the keys
+ * `keyThroughItems()` answers, and arrows that go where `arrows` says.
+ * @param {HTMLElement} host - The control.
+ * @param {() => HTMLElement[]} items - Every item it holds, usable or not, in
+ *   the order the control reads them.
+ * @param {ArrowAnswer} arrows - `nearestThatWay` for a layout that wraps,
+ *   `stepAlongARow` for a row and `stepDownAColumn` for a column.
+ * @param {typeof EnterDoes[keyof typeof EnterDoes]} [enter] - What Enter does, one of
+ *   `EnterDoes`. `EnterDoes.DoubleClick` where it is left out.
+ */
+function roveThrough(host, items, arrows, enter = EnterDoes.DoubleClick) {
+  holdOneTabStop(host, items);
+  host.addEventListener("keydown",
+    (event) => keyThroughItems(event, usableItems(items()), arrows, enter));
+}
+
 /* --- nx-window ---------------------------------------------------------- */
+
+/** What every window's close button is called to assistive technology, in
+ *  the words the page speaks. The kit holds no words of its own, so this is
+ *  "" until the page gives it them through `nameTheCloseButtons()`, and a
+ *  close button built while it is "" carries no name. */
+let closeButtonName = "";
+
+/**
+ * Names the close button of every window on the desk, and of every window
+ * built from now on.
+ * @param {string} name - What the button is called in the language the page
+ *   speaks, such as "Close".
+ *
+ * The page calls this before the kit builds its windows, so each is built
+ * with its name, and again whenever the language changes. The button shows
+ * NeXT's bitmap and nothing else, so the name is its `aria-label`.
+ */
+function nameTheCloseButtons(name) {
+  closeButtonName = name;
+  for (const window_ of document.querySelectorAll("nx-window")) {
+    window_.closer?.setAttribute("aria-label", name);
+  }
+}
+
+/** The key that, with Option held, starts moving the window the keyboard is
+ *  in: F7, as GNOME has it with Alt. */
+const MOVE_KEY = "F7";
+
+/** The key that, with Option held, starts resizing the window the keyboard
+ *  is in: F8, as GNOME has it with Alt. */
+const RESIZE_KEY = "F8";
+
+/** How far an arrow moves or resizes a window in either keyboard mode, in
+ *  the desk's pixels. */
+const ARRANGE_STEP_PX = 1;
+
+/** How far an arrow with Shift held goes instead, which is ten steps, as a
+ *  Mac's drawing applications move a selection. */
+const ARRANGE_FAST_PX = 10;
+
+/** The keys that are only ever held with another. A keyboard mode lets them
+ *  by, so Shift pressed for the longer step does not end it. */
+const MODIFIER_KEYS = Object.freeze(["Shift", "Alt", "Control", "Meta"]);
+
+/**
+ * What a window's keyboard mode does. Each value is also the attribute the
+ * window wears while it is in that mode, which is what draws the ring.
+ * @type {Readonly<{Move: "moving", Resize: "resizing"}>}
+ */
+const Arranging = Object.freeze({
+  /** The arrows move the window, as dragging its title bar does. */
+  Move: "moving",
+  /** The arrows move its right and bottom edge, as dragging the right end of
+   *  its resize bar does. */
+  Resize: "resizing",
+});
+
+/**
+ * A keyboard mode a window is in, and what it began from.
+ * @typedef {object} ArrangingMode
+ * @property {typeof Arranging[keyof typeof Arranging]} kind - Which mode.
+ * @property {string} left - The window's `style.left` as the mode began,
+ *   which Escape puts back, as are the three after it.
+ * @property {string} top
+ * @property {string} width
+ * @property {string} height
+ * @property {(event: KeyboardEvent) => void} keys - What hears every key
+ *   while the mode lasts.
+ * @property {() => void} press - What hears a press of the pointer, which
+ *   ends the mode.
+ */
 
 /**
  * A window: title bar, close button, optional resize bar, and a memory.
@@ -617,6 +1176,24 @@ function between(start, end, part) {
  * the desk comes back the way it was left. A window marked `fixed` has no
  * resize bar, one marked `flush` lets its content run to the frame, and one
  * marked `drop` accepts things dragged onto it.
+ *
+ * The close button is a native button, so the keyboard reaches it with Tab,
+ * in Safari with Option and Tab as every button, and presses it with Enter or
+ * Space. A window closed while the keyboard is
+ * in it gives the keyboard back to what held it when the window came up, and
+ * where that is gone or cannot take it any more, to the main menu, which is
+ * always on the desk and is where Tab from the top of the page arrives first.
+ * The keyboard coming into a window brings it to the front, as a click in it
+ * does.
+ *
+ * Option with F7, pressed while the keyboard is in the window, starts moving
+ * it, and Option with F8 starts resizing it, unless it is `fixed`. Then an
+ * arrow moves the window, or its right and bottom edge, by one pixel and
+ * with Shift by ten, held to the desk as the pointer holds it. Return keeps
+ * where it went and Escape puts it back. Any other key, and a press of the
+ * pointer, ends the mode as Return does, and the key goes on to where it was
+ * going. The keyboard stays on what held it in the window throughout, and the
+ * window wears a ring while the mode lasts.
  *
  * @attr name   - What it is called in storage and to the menu. Required.
  * @attr title  - The text in the bar.
@@ -627,6 +1204,19 @@ function between(start, end, part) {
  *   menu belongs to whatever is in front, so this is what it follows.
  */
 class NxWindow extends HTMLElement {
+  /** @type {HTMLButtonElement | null} The close button in the title bar,
+   *  which `nameTheCloseButtons()` names; `null` until the window is built. */
+  closer = null;
+
+  /** @type {HTMLElement | null} What held the keyboard as this window came
+   *  up, which gets it back when the window closes with the keyboard in it;
+   *  `null` where nothing outside the window held it. */
+  returnTo = null;
+
+  /** @type {ArrangingMode | null} The keyboard mode the window is in, moving
+   *  or resizing; `null` outside one, which is how a window starts. */
+  arranging = null;
+
   connectedCallback() {
     if (this.ready) return;
     this.ready = true;
@@ -640,7 +1230,11 @@ class NxWindow extends HTMLElement {
     const title = this.build("div", "title");
     title.textContent = this.getAttribute("title") ?? "";
     this.removeAttribute("title");         /* or the browser shows a tooltip */
-    const close = this.build("i", "art wbtn close");
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "art wbtn close";
+    if (closeButtonName) close.setAttribute("aria-label", closeButtonName);
+    this.closer = close;
     this.bar.append(title, close);
 
     /** @type {HTMLElement} */
@@ -702,14 +1296,13 @@ class NxWindow extends HTMLElement {
     const wanted = { width: size("w", "w"), height: size("h", "h") };
     const held = this.sizeOnDesk(wanted.width, wanted.height);
 
-    /* With at least a corner of its title bar on the desk. A window cut down
-       to the size of the desk starts at that edge, because anywhere further
-       along its resize bar would be off the desk again. */
-    const room = deskRoom();
-    this.style.left = (held.width < wanted.width
-      ? 0 : Math.min(number("x", "x"), Math.max(0, room.width - 90))) + "px";
-    this.style.top = (held.height < wanted.height
-      ? 0 : Math.min(number("y", "y"), Math.max(0, room.height - 40))) + "px";
+    /* Where the pointer would hold it (`heldOnTheDesk()`), so a window comes
+       back where it was carried to. A window cut down to the size of the desk
+       starts at that edge, because anywhere further along its resize bar
+       would be off the desk again. */
+    const at = heldOnTheDesk(number("x", "x"), number("y", "y"));
+    this.style.left = (held.width < wanted.width ? 0 : at.left) + "px";
+    this.style.top = (held.height < wanted.height ? 0 : at.top) + "px";
 
     this.style.width = held.width + "px";
 
@@ -747,6 +1340,25 @@ class NxWindow extends HTMLElement {
     return {
       width: Math.max(floor.width, Math.min(width, room.width)),
       height: Math.max(floor.height, Math.min(height, room.height)),
+    };
+  }
+
+  /**
+   * A size this window can have where it stands, with its left and top edge
+   * where they are.
+   * @param {number} width - The width wanted, in the window's own units.
+   * @param {number} height - The height wanted.
+   * @returns {DeskSize} Each side at least the floor its content needs and
+   *   no further than the desk's right and bottom edge, so the resize bar
+   *   stays where it can be taken hold of again. The floor wins where the
+   *   desk leaves less room than it.
+   */
+  sizeHeldAt(width, height) {
+    const floor = this.floor;
+    const room = deskRoom();
+    return {
+      width: Math.max(floor.width, Math.min(width, room.width - this.offsetLeft)),
+      height: Math.max(floor.height, Math.min(height, room.height - this.offsetTop)),
     };
   }
 
@@ -812,8 +1424,18 @@ class NxWindow extends HTMLElement {
    *   It rides along as a rectangle, because an application whose icon has to
    *   travel to the foot of the screen has to know where it is traveling
    *   from, and only whoever was clicked knows that.
+   *
+   * Whatever holds the keyboard outside this window is what gets it back when
+   * the window closes. A window that comes up while nothing holds it gives it
+   * to the main menu, and one that is up already keeps what it had.
    */
   open(asker) {
+    const holding = document.activeElement;
+    if (holding instanceof HTMLElement && holding !== document.body && !this.contains(holding)) {
+      this.returnTo = holding;
+    } else if (this.hidden) {
+      this.returnTo = null;
+    }
     this.hidden = false;
     this.raise();
     this.save();
@@ -830,8 +1452,17 @@ class NxWindow extends HTMLElement {
    * Says so as it goes, because what a window holds may be more than a
    * drawing: a session on the other side of a socket has to be told that
    * nobody is looking any more.
+   *
+   * Where the keyboard was in it, which it is after Enter or Space on its
+   * close button, the keyboard goes back as `giveTheKeyboardBack()` says.
+   * Anywhere else it stays where it is.
    */
   close() {
+    /* A window being moved or resized from the keyboard stops where it is,
+       which the save below writes down. */
+    this.endTheMode(true);
+    const focused = document.activeElement;
+    const holding = focused instanceof Node && this.contains(focused);
     this.hidden = true;
     /* A window that is not on the screen is not the active one, and saying so
        is what lets it come to the front again: raise does nothing for a
@@ -841,6 +1472,146 @@ class NxWindow extends HTMLElement {
     this.setAttribute("inactive", "");
     this.save();
     this.dispatchEvent(new CustomEvent("nx-close", { bubbles: true }));
+    /* After the page has heard of it, because what the page redraws for a
+       window that closes can be what is to get the keyboard back: the tile on
+       the floor of an application that has just stopped. */
+    if (holding) this.giveTheKeyboardBack();
+  }
+
+  /**
+   * Gives the keyboard, which was in this window as it closed, to what held it
+   * when the window came up, and where that is gone or cannot take it any
+   * more, to the entry of the main menu that is its stop in the Tab order.
+   * Where there is no main menu either, the keyboard stays on nothing.
+   */
+  giveTheKeyboardBack() {
+    const returnTo = this.returnTo;
+    this.returnTo = null;
+    if (returnTo?.isConnected) {
+      returnTo.focus();
+      if (document.activeElement === returnTo) return;
+    }
+    const menu = document.querySelector('nx-menu:not([context]) > nx-menu-item[tabindex="0"]');
+    if (menu instanceof HTMLElement) menu.focus();
+  }
+
+  /**
+   * Starts a keyboard mode where Option with F7 or F8 was pressed in the
+   * window.
+   * @param {KeyboardEvent} event - A key pressed somewhere in the window.
+   *
+   * F7 moves and F8 resizes. Any other key, F8 on a `fixed` window, and
+   * either with anything but Option held are left to whatever holds the
+   * keyboard.
+   */
+  keyIntoAMode(event) {
+    if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const kind = event.key === MOVE_KEY ? Arranging.Move
+      : event.key === RESIZE_KEY && !this.hasAttribute("fixed") ? Arranging.Resize
+        : null;
+    if (!kind) return;
+    event.preventDefault();
+    this.arrange(kind);
+  }
+
+  /**
+   * Moves or resizes the window from the keyboard until a key or the pointer
+   * ends it.
+   * @param {typeof Arranging[keyof typeof Arranging]} kind - Which.
+   *
+   * The arrows, Return and Escape are the mode's for as long as it lasts,
+   * ahead of whatever holds the keyboard in the window, so a field or a
+   * shelf there moves nothing while the window does. The mode listens on the
+   * browser's `window` in the capture phase, so it hears a key before
+   * anything in the page does, and it stops listening when it ends.
+   */
+  arrange(kind) {
+    this.endTheMode(true);
+    this.raise();
+    /** @type {(event: KeyboardEvent) => void} */
+    const keys = (event) => this.keyInMode(event);
+    const press = () => this.endTheMode(true);
+    this.arranging = {
+      kind, left: this.style.left, top: this.style.top,
+      width: this.style.width, height: this.style.height, keys, press,
+    };
+    this.setAttribute(kind, "");
+    addEventListener("keydown", keys, true);
+    addEventListener("pointerdown", press, true);
+  }
+
+  /**
+   * Answers a key while the window is in a keyboard mode.
+   * @param {KeyboardEvent} event - Any key pressed anywhere on the page.
+   *
+   * An arrow, with Shift or without, moves or resizes, and Return and Escape
+   * end the mode, keeping or undoing it. All three are taken, so nothing else
+   * on the page hears them. A key held only with another is let by, and any
+   * other key ends the mode as Return does and goes on to where it was going.
+   */
+  keyInMode(event) {
+    if (MODIFIER_KEYS.includes(event.key)) return;
+    const way = ARROW_WAYS[event.key];
+    if (way && !event.altKey && !event.ctrlKey && !event.metaKey) {
+      event.preventDefault();
+      event.stopPropagation();
+      const step = (event.shiftKey ? ARRANGE_FAST_PX : ARRANGE_STEP_PX) * (way.forward ? 1 : -1);
+      this.arrangeBy(way.across ? step : 0, way.across ? 0 : step);
+      return;
+    }
+    if (event.key === DOUBLE_CLICK_KEY || event.key === ESCAPE_KEY) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.endTheMode(event.key === DOUBLE_CLICK_KEY);
+      return;
+    }
+    this.endTheMode(true);
+  }
+
+  /**
+   * Moves the window, or its right and bottom edge, by a distance, as the
+   * mode it is in says.
+   * @param {number} across - How far right, in the desk's pixels, or left
+   *   where it is negative.
+   * @param {number} down - How far down, or up where it is negative.
+   *
+   * Held to the desk as the pointer is: a move by `heldOnTheDesk()`, which
+   * the title bar's drag holds it by, and a resize by `sizeHeldAt()`, which
+   * the resize bar does.
+   */
+  arrangeBy(across, down) {
+    if (this.arranging?.kind === Arranging.Move) {
+      const at = heldOnTheDesk(this.offsetLeft + across, this.offsetTop + down);
+      this.style.left = at.left + "px";
+      this.style.top = at.top + "px";
+      return;
+    }
+    const size = this.sizeHeldAt(this.offsetWidth + across, this.offsetHeight + down);
+    this.style.width = size.width + "px";
+    this.style.height = size.height + "px";
+  }
+
+  /**
+   * Ends the keyboard mode the window is in, if it is in one.
+   * @param {boolean} keep - `true` to keep where the window went and save it,
+   *   as a drag does when it is let go; `false` to put it back where the mode
+   *   began, which saves nothing, because nothing changed.
+   */
+  endTheMode(keep) {
+    const mode = this.arranging;
+    if (!mode) return;
+    this.arranging = null;
+    removeEventListener("keydown", mode.keys, true);
+    removeEventListener("pointerdown", mode.press, true);
+    this.removeAttribute(mode.kind);
+    if (keep) {
+      this.save();
+      return;
+    }
+    this.style.left = mode.left;
+    this.style.top = mode.top;
+    this.style.width = mode.width;
+    this.style.height = mode.height;
   }
 
   /**
@@ -889,17 +1660,15 @@ class NxWindow extends HTMLElement {
       const corner = handle.dataset.corner;
       gesture(handle,
         (point, start) => {
-          const floor = this.floor;
-          const room = deskRoom();
-          /* No further than the desk's bottom and right edge, so the bar stays
-             where a pointer can take hold of it again. The pointer itself goes
-             further, because the gesture holds on to it outside the page. */
-          this.style.height = Math.max(floor.height,
-            Math.min(start.height + point.y, room.height - this.offsetTop)) + "px";
+          /* The pointer itself goes past the desk's edges, because the
+             gesture holds on to it outside the page, and the window stops at
+             them. */
+          const held = this.sizeHeldAt(start.width + point.x, start.height + point.y);
+          this.style.height = held.height + "px";
           if (corner === "right") {
-            this.style.width = Math.max(floor.width,
-              Math.min(start.width + point.x, room.width - this.offsetLeft)) + "px";
+            this.style.width = held.width + "px";
           } else if (corner === "left") {
+            const floor = this.floor;
             /* Dragging the left end moves that edge and holds the right one
                still, so the two have to change together. Not past the desk's
                left edge either. */
@@ -921,8 +1690,10 @@ class NxWindow extends HTMLElement {
     }
   }
 
-  /** Dragging by the bar, closing by the button, raising by a click anywhere.
-   *  @param {HTMLElement} close - The close button. */
+  /** Dragging by the bar, closing by the button, raising by a click anywhere
+   *  or by the keyboard coming in, and the keys that start moving or
+   *  resizing it.
+   *  @param {HTMLButtonElement} close - The close button. */
   wire(close) {
     draggable(this, this.bar, {
       onGrab: () => this.raise(),
@@ -938,18 +1709,116 @@ class NxWindow extends HTMLElement {
     close.addEventListener("pointerdown", (event) => event.stopPropagation());
 
     this.addEventListener("pointerdown", () => this.raise());
+    this.addEventListener("focusin", () => this.raise());
+    this.addEventListener("keydown", (event) => this.keyIntoAMode(event));
   }
 }
 
 /* --- nx-menu ------------------------------------------------------------ */
 
 /**
+ * Every entry of a column, usable or not.
+ * @param {Element} column - A menu or a pop-up list, whose entries are its own
+ *   children.
+ * @returns {HTMLElement[]} Its entries, in the order they are drawn.
+ */
+function entriesOf(column) {
+  return [...column.querySelectorAll(":scope > nx-menu-item")]
+    .filter((entry) => entry instanceof HTMLElement)
+    .map((entry) => /** @type {HTMLElement} */ (entry));
+}
+
+/**
+ * The entries of a column that the keyboard may stand on, as `usableItems()`
+ * says: showing, not taken away by the page, and not grayed.
+ * @param {Element} column - A menu or a pop-up list.
+ * @returns {HTMLElement[]} Those entries, in the order they are drawn.
+ */
+function usableEntries(column) {
+  return usableItems(entriesOf(column));
+}
+
+/**
+ * What a column does with the keys that end a visit to it.
+ * @typedef {object} EntryAnswers
+ * @property {(entry: HTMLElement) => void} choose - Enter or Space on a usable
+ *   entry.
+ * @property {(() => void) | undefined} leave - Escape or Tab, for a column that
+ *   goes away again, such as a context menu or a pop-up list. `undefined` for
+ *   the main menu, which stays where it is, so both keys keep what the browser
+ *   does with them and Tab moves on out of it.
+ */
+
+/**
+ * Answers a key pressed on an entry of a column, the one keyboard every menu
+ * and every pop-up list in the kit shares.
+ *
+ * The arrows step through the usable entries and come round at the ends,
+ * Home and End go to the first and the last, Enter and Space choose the entry
+ * the keyboard is on, and Escape and Tab leave a column that goes away. Every
+ * other key is left alone, so the letters beside the main menu's entries keep
+ * working while it holds the keyboard.
+ * @param {Element} column - The menu or the list.
+ * @param {KeyboardEvent} event - The key, pressed on one of its entries.
+ * @param {EntryAnswers} answers - What choosing and leaving do there.
+ */
+function keyThroughEntries(column, event, answers) {
+  const entries = usableEntries(column);
+  if (entries.length === 0) return;
+  const here = entries.indexOf(/** @type {HTMLElement} */ (event.target));
+  const step = COLUMN_STEPS[event.key];
+
+  /** @type {HTMLElement | undefined} */
+  let next;
+  if (step !== undefined) {
+    /* From nowhere, down goes to the first entry and up to the last. */
+    const from = here < 0 ? (step > 0 ? -1 : 0) : here;
+    next = entries[(from + step + entries.length) % entries.length];
+  } else if (event.key === FIRST_KEY) {
+    next = entries[0];
+  } else if (event.key === LAST_KEY) {
+    next = entries[entries.length - 1];
+  } else if (event.key === DOUBLE_CLICK_KEY || event.key === CLICK_KEY) {
+    if (here < 0) return;
+    event.preventDefault();
+    answers.choose(entries[here]);
+    return;
+  } else if ((event.key === ESCAPE_KEY || event.key === TAB_KEY) && answers.leave) {
+    event.preventDefault();
+    answers.leave();
+    return;
+  } else {
+    return;
+  }
+  event.preventDefault();
+  if (next) standOnItem(next);
+}
+
+/**
  * The menu: a title that drags the whole thing, and entries beneath it.
+ *
+ * The keyboard reaches it as one stop in the Tab order, on the entry it last
+ * stood on, and moves through it as `keyThroughEntries()` says. A context menu
+ * takes the keyboard when it comes up, and gives it back to whatever held it
+ * before when Escape, Tab or a chosen entry takes the menu away. Should the
+ * keyboard go somewhere else instead, the context menu goes too and leaves it
+ * there.
+ *
+ * The entries are not native buttons. The kit draws every `button` as a
+ * panel's button, and a menu is one composite control with a keyboard of its
+ * own rather than a row of separate buttons, so it carries the roles a menu
+ * has.
+ *
  * @attr name - What it is called in storage.
  * @attr title - The text in its black bar.
  * @attr x y - Where it starts.
  */
 class NxMenu extends HTMLElement {
+  /** @type {HTMLElement | null} What held the keyboard before this context
+   *  menu came up, and gets it back when the menu goes; `null` while the menu
+   *  is down, and always for the main menu. */
+  returnTo = null;
+
   connectedCallback() {
     if (this.ready) return;
     this.ready = true;
@@ -959,17 +1828,32 @@ class NxMenu extends HTMLElement {
     title.textContent = this.getAttribute("title") ?? "";
     this.removeAttribute("title");
     this.prepend(title);
+    this.setAttribute("role", "menu");
+    this.setAttribute("aria-label", title.textContent);
 
     /* Whether to keep a column for pictures is the menu's decision and not
        each entry's: the words line up when every entry holds the place, and a
        menu where nothing has a picture would indent all of them for nothing. */
     this.toggleAttribute("with-icons", Boolean(this.querySelector("nx-menu-item[icon]")));
 
+    this.addEventListener("keydown", (event) => keyThroughEntries(this, event, {
+      choose: (entry) => entry.click(),
+      leave: this.hasAttribute("context") ? () => this.close() : undefined,
+    }));
+    /* The page grays and hides entries as the application in front changes,
+       and an entry the keyboard is on may be the one that goes, which the one
+       stop in the Tab order answers by handing the keyboard on. */
+    holdOneTabStop(this, () => entriesOf(this));
+
     /* A menu that answers a right click is the same menu, put where the
        pointer is and taken away again. It is not carried about and not
        remembered, so it neither drags nor saves. */
     if (this.hasAttribute("context")) {
       this.hidden = true;
+      this.addEventListener("focusout", (event) => {
+        const going = event.relatedTarget;
+        if (going instanceof Node && !this.contains(going)) this.close({ giveBack: false });
+      });
       return;
     }
 
@@ -998,6 +1882,7 @@ class NxMenu extends HTMLElement {
   showFor(owner, title) {
     const bar = this.querySelector(":scope > .title");
     if (bar) bar.textContent = title;
+    this.setAttribute("aria-label", title);
 
     /** @type {NxMenuItem | null} */
     let last = null;
@@ -1021,7 +1906,8 @@ class NxMenu extends HTMLElement {
   }
 
   /**
-   * Puts a context menu at the pointer and takes it away on the next click.
+   * Puts a context menu at the pointer, gives it the keyboard on its first
+   * usable entry, and takes it away on the next click elsewhere.
    * @param {number} x - Where the pointer was, as an event reports it.
    * @param {number} y
    *
@@ -1030,6 +1916,8 @@ class NxMenu extends HTMLElement {
    * drawn. Converted here, where the menu's own position is written.
    */
   openAt(x, y) {
+    const holding = document.activeElement;
+    this.returnTo = holding instanceof HTMLElement && holding !== document.body ? holding : null;
     this.hidden = false;
     /* Measured after it is shown, because a hidden element has no size, and
        kept inside the window so a menu near an edge is not half off it. */
@@ -1047,31 +1935,69 @@ class NxMenu extends HTMLElement {
       removeEventListener("pointerdown", away, true);
       removeEventListener("keydown", escape);
     };
+    /* Escape from wherever the keyboard is, for a menu that came up while
+       nothing could take the keyboard into it. */
     const escape = (/** @type {KeyboardEvent} */ event) => {
       if (event.key === "Escape") this.close();
     };
     addEventListener("pointerdown", away, true);
     addEventListener("keydown", escape);
+    usableEntries(this)[0]?.focus();
   }
 
-  /** Takes it away, and stops listening for what would have. */
-  close() {
+  /**
+   * Takes it away, stops listening for what would have, and gives the keyboard
+   * back to what held it before the menu came up.
+   * @param {{ giveBack?: boolean }} [how] - `giveBack` is `true` by default,
+   *   which hands the keyboard back while it is still in the menu or on
+   *   nothing at all, so an entry that opened a panel leaves the keyboard in
+   *   that panel. `false` where the keyboard has gone somewhere else already
+   *   and stays there.
+   */
+  close({ giveBack = true } = {}) {
+    if (this.hidden) return;
+    const focused = document.activeElement;
+    const inside = focused === null || focused === document.body || this.contains(focused);
     this.hidden = true;
     this.dismiss?.();
     this.dismiss = null;
+    const returnTo = this.returnTo;
+    this.returnTo = null;
+    if (giveBack && inside && returnTo?.isConnected) returnTo.focus();
   }
 }
 
 /**
  * One entry. With `opens` it shows that window, raising it when it is already
  * up, which is what the original did with an entry for a window on screen.
+ *
+ * It is a `menuitem` unless whatever built it named another role first, which
+ * a pop-up list does for its choices. Its menu decides which entry is in the
+ * Tab order, so each one starts out of it unless the menu has already chosen
+ * it.
  * @attr opens - The name of an nx-window.
  * @attr key - The letter shown on the right.
+ * @attr disabled - Greys it. Said to assistive technology as well, through
+ *   `aria-disabled`, which follows it whenever the page sets or clears it.
  */
 class NxMenuItem extends HTMLElement {
+  /** The attributes whose changes `attributeChangedCallback()` hears: only
+   *  `disabled`, which `aria-disabled` repeats. */
+  static observedAttributes = ["disabled"];
+
+  /** Says whether it is greyed, each time the page greys it or brings it back. */
+  attributeChangedCallback() {
+    this.setAttribute("aria-disabled", String(this.hasAttribute("disabled")));
+  }
+
   connectedCallback() {
     if (this.ready) return;
     this.ready = true;
+    if (!this.hasAttribute("role")) this.setAttribute("role", "menuitem");
+    /* A menu is connected before its entries, and may already have made this
+       one its stop in the Tab order. */
+    if (!this.hasAttribute("tabindex")) this.tabIndex = -1;
+    this.attributeChangedCallback();
 
     /* Every entry gets the place, whether it has a picture for it or not, so
        the words all begin at the same column. */
@@ -1114,12 +2040,21 @@ class NxMenuItem extends HTMLElement {
  * there only while the mouse stays down, placed so the item that matches the
  * label sits over the button, and letting go over another item chooses it and
  * changes the label. A press and a release without moving chooses what was
- * chosen, which changes nothing. The chapter gives a pop-up list no keyboard,
- * and neither does this.
+ * chosen, which changes nothing.
  *
- * Raises `nx-pick` carrying the value chosen, and only where it changed. Not
- * `nx-choose`, which the File Viewer's things raise and the page answers by
- * opening whatever was chosen.
+ * The chapter gives a pop-up list no keyboard, and the browser needs one. The
+ * button holding the keyboard brings up the same list in the same place on
+ * Enter, Space or an arrow key, and the list then stays up without a mouse
+ * held down: the keyboard starts on the chosen item and moves as it does in a
+ * menu (`keyThroughEntries()`), Enter or Space chooses, and Escape or Tab
+ * takes the list away without choosing. Either way the keyboard goes back to
+ * the button. The list is a `listbox` and its items are its `option`s, the
+ * chosen one `aria-selected`, and the item the keyboard is on is lit, as the
+ * one under the pointer is.
+ *
+ * Raises `nx-pick` carrying the value chosen, and only where it changed,
+ * whichever way it was chosen. Not `nx-choose`, which the File Viewer's things
+ * raise and the page answers by opening whatever was chosen.
  *
  * With fewer than two choices there is nothing to choose between, so the
  * button greys its label and does nothing, which is what the chapter asks of a
@@ -1135,6 +2070,8 @@ class NxPopup extends HTMLElement {
     this.button = document.createElement("button");
     this.button.type = "button";
     this.button.className = "popup-button";
+    this.button.setAttribute("aria-haspopup", "listbox");
+    this.button.setAttribute("aria-expanded", "false");
     /** @type {HTMLSpanElement} */
     this.label = document.createElement("span");
     this.label.className = "popup-label";
@@ -1144,6 +2081,17 @@ class NxPopup extends HTMLElement {
     this.append(this.button);
 
     this.button.addEventListener("pointerdown", (event) => this.held(event));
+    /* Enter and Space press a button by a click that counts no pointer press,
+       which is what tells it apart from the click a pointer's press and
+       release make over the button, the one `held()` has already answered. */
+    this.button.addEventListener("click", (event) => {
+      if (event.detail === 0) this.openForKeys();
+    });
+    this.button.addEventListener("keydown", (event) => {
+      if (COLUMN_STEPS[event.key] === undefined) return;
+      event.preventDefault();
+      this.openForKeys();
+    });
     this.drawLabel();
   }
 
@@ -1182,20 +2130,7 @@ class NxPopup extends HTMLElement {
   held(event) {
     if (event.button !== 0 || this.button.disabled) return;
     event.preventDefault();
-
-    /* The entries are menu entries, which is what NeXTSTEP drew a pop-up
-       list's items as, so they wear exactly what an entry of the menu wears. */
-    const list = document.createElement("div");
-    list.className = "popup-list";
-    for (const choice of this.choices) {
-      const item = document.createElement("nx-menu-item");
-      item.dataset.value = choice.value;
-      item.textContent = choice.label;
-      item.toggleAttribute("lit", choice.value === this.value);
-      list.append(item);
-    }
-    document.body.append(list);
-    this.place(list);
+    const list = this.raiseList();
 
     const under = (/** @type {PointerEvent} */ pointer) => document
       .elementFromPoint(pointer.clientX, pointer.clientY)
@@ -1208,17 +2143,113 @@ class NxPopup extends HTMLElement {
       removeEventListener("pointermove", follow);
       removeEventListener("pointercancel", finish);
       const item = pointer.type === "pointerup" ? under(pointer) : null;
-      list.remove();
-      if (item instanceof HTMLElement && item.dataset.value !== this.value) {
-        this.value = item.dataset.value ?? "";
-        this.drawLabel();
-        this.dispatchEvent(new CustomEvent("nx-pick", {
-          detail: { value: this.value }, bubbles: true }));
-      }
+      this.settle(list, item instanceof HTMLElement ? item : null);
     };
     addEventListener("pointermove", follow);
     addEventListener("pointerup", finish, { once: true });
     addEventListener("pointercancel", finish, { once: true });
+  }
+
+  /**
+   * Brings the list up for the keyboard, and keeps it up until a key or a
+   * click chooses or takes it away, or the keyboard goes somewhere else.
+   *
+   * Every way it ends goes through one `done()`, which runs once: taking the
+   * list away moves the keyboard off it, and the `focusout` that raises must
+   * not end it a second time.
+   */
+  openForKeys() {
+    if (this.button.disabled) return;
+    const list = this.raiseList();
+    let finished = false;
+
+    /**
+     * Takes the list away, chooses `item` where there is one, and gives the
+     * keyboard back to the button where it was still in the list.
+     * @param {HTMLElement | null} item - What was chosen, or `null` for
+     *   leaving without choosing.
+     * @param {boolean} giveBack - Whether the button takes the keyboard back;
+     *   `false` where the keyboard or the pointer has gone somewhere else.
+     */
+    const done = (item, giveBack) => {
+      if (finished) return;
+      finished = true;
+      removeEventListener("pointerdown", away, true);
+      this.settle(list, item);
+      if (giveBack) this.button.focus();
+    };
+    const away = (/** @type {PointerEvent} */ event) => {
+      if (!(event.target instanceof Node && list.contains(event.target))) done(null, false);
+    };
+
+    list.addEventListener("keydown", (event) => keyThroughEntries(list, event, {
+      choose: (item) => done(item, true),
+      leave: () => done(null, true),
+    }));
+    list.addEventListener("click", (event) => {
+      const item = event.target instanceof Element ? event.target.closest("nx-menu-item") : null;
+      if (item instanceof HTMLElement) done(item, true);
+    });
+    /* The item the keyboard is on is lit, as the one under the pointer is. */
+    list.addEventListener("focusin", (event) => {
+      for (const each of list.children) each.toggleAttribute("lit", each === event.target);
+    });
+    list.addEventListener("focusout", (event) => {
+      const going = event.relatedTarget;
+      if (going instanceof Node && !list.contains(going)) done(null, false);
+    });
+    addEventListener("pointerdown", away, true);
+
+    const chosen = usableEntries(list).find((item) => item.dataset.value === this.value);
+    (chosen ?? usableEntries(list)[0])?.focus();
+  }
+
+  /**
+   * Puts the list of choices onto the desk with the chosen one lit and
+   * selected, where the chosen one lies over the button, and says on the
+   * button that it is up.
+   * @returns {HTMLDivElement} The list.
+   *
+   * The entries are menu entries, which is what NeXTSTEP drew a pop-up list's
+   * items as, so they wear exactly what an entry of the menu wears. Each is an
+   * `option` of the list rather than a `menuitem`, because choosing one sets a
+   * value rather than doing something.
+   */
+  raiseList() {
+    const list = document.createElement("div");
+    list.className = "popup-list";
+    list.setAttribute("role", "listbox");
+    for (const choice of this.choices) {
+      const item = document.createElement("nx-menu-item");
+      item.setAttribute("role", "option");
+      item.dataset.value = choice.value;
+      item.textContent = choice.label;
+      const chosen = choice.value === this.value;
+      item.toggleAttribute("lit", chosen);
+      item.setAttribute("aria-selected", String(chosen));
+      list.append(item);
+    }
+    document.body.append(list);
+    this.place(list);
+    this.button.setAttribute("aria-expanded", "true");
+    return list;
+  }
+
+  /**
+   * Takes the list away and makes what `item` offers the choice, raising
+   * `nx-pick` where that changed it.
+   * @param {HTMLElement} list - The list that was up.
+   * @param {HTMLElement | null} item - The item chosen, or `null` where none
+   *   was, which changes nothing.
+   */
+  settle(list, item) {
+    list.remove();
+    this.button.setAttribute("aria-expanded", "false");
+    if (item === null || item.dataset.value === this.value) return;
+    this.value = item.dataset.value ?? "";
+    this.drawLabel();
+    this.dispatchEvent(new CustomEvent("nx-pick", {
+      detail: { value: this.value }, bubbles: true }));
   }
 
   /**
@@ -1254,6 +2285,11 @@ class NxPopup extends HTMLElement {
  *  a pixel between the two clicks must not leave the tile a slot lower. */
 const GRIP_PX = 4;
 
+/** The keys that take the tile the keyboard is on out of the dock, as
+ *  carrying it off the column and letting go does: Backspace, which is the key
+ *  a Mac labels delete, and Delete, the key beside it on a full keyboard. */
+const UNDOCK_KEYS = Object.freeze(["Backspace", "Delete"]);
+
 /**
  * The dock: a column of slots, one tile high, that a person arranges and
  * fills.
@@ -1266,12 +2302,29 @@ const GRIP_PX = 4;
  * An application joins the dock the same way the other way round: its icon is
  * dragged here from the File Viewer, or its tile from the floor of the screen,
  * onto a free slot. The dock says so with `nx-dock` and whoever knows what the
- * application is builds the tile and hands it to `take`.
+ * application is builds the tile and hands it to `take`. A way in from the
+ * keyboard, such as the File Viewer's menu, asks for the tile through
+ * `askFor()` on `firstFreeSlot`, which raises the same `nx-dock` a drop there
+ * does.
  *
  * Where a tile ends up is remembered under its name, so a tile that is to
  * keep its place across a reload needs one. The Workspace tile carries
  * `fixed` instead: NeXTSTEP kept it at the head of the dock, and it is the
  * one tile there is nothing to remember about.
+ *
+ * The keyboard reaches the column as one stop in the Tab order. Up and Down
+ * step from tile to tile in the order of their slots, Home and End go to the
+ * head and the foot, and Enter does what a double click does, which starts the
+ * application. A single click does nothing on a tile, and so does Space.
+ * Option with Up or Down carries the tile to the next free slot that way, and
+ * Delete or Backspace takes it out of the dock, both by the rules carrying it
+ * follows: a `fixed` tile never moves, and a tile whose application is running
+ * leaves only with Command held as well (`mayLeave`). The keyboard then goes
+ * to the tile below, or to the one above where there is none.
+ *
+ * It is a `menu` and its tiles are its `menuitem`s, as the main menu's
+ * entries are. Each starts something on Enter and does nothing on one press,
+ * which a menu's item may do and a button may not.
  *
  * @fires nx-dock - Something standing for an application was let go over a
  *   free slot, carrying its value and that slot.
@@ -1281,6 +2334,7 @@ class NxDock extends HTMLElement {
   connectedCallback() {
     if (this.ready) return;
     this.ready = true;
+    if (!this.hasAttribute("role")) this.setAttribute("role", "menu");
 
     /** The slot something on its way would land on.
      *  @type {HTMLElement} */
@@ -1301,6 +2355,10 @@ class NxDock extends HTMLElement {
       if (!tile.hasAttribute("fixed")) this.carry(tile);
     }
     this.receive();
+    /* Before the keyboard every composite shares, which leaves a key held
+       with Option alone and has no use for Delete. */
+    this.addEventListener("keydown", (event) => this.moveByKey(event));
+    roveThrough(this, () => this.inSlotOrder, stepDownAColumn);
 
     /* A window made shorter can leave a tile on a slot that is no longer on
        the screen. Arranging again puts it on the nearest free one, and
@@ -1312,6 +2370,77 @@ class NxDock extends HTMLElement {
   /** @returns {NxTile[]} The tiles in the column, in markup order. */
   get tiles() {
     return [...this.querySelectorAll("nx-tile")];
+  }
+
+  /** @returns {NxTile[]} The tiles in the column from its head to its foot,
+   *  which is the order the keyboard steps through them in. */
+  get inSlotOrder() {
+    return this.tiles.sort((one, other) => this.slotOf(one) - this.slotOf(other));
+  }
+
+  /**
+   * Answers the keys that carry a tile: Option with Up or Down to the next
+   * free slot that way, and Delete or Backspace out of the dock.
+   * @param {KeyboardEvent} event - A key pressed on one of the tiles.
+   *
+   * A key that cannot do what it says, such as Option and Up where every slot
+   * above is taken or Delete on a running tile without Command, is left to the
+   * browser.
+   */
+  moveByKey(event) {
+    const tile = event.target;
+    if (!(tile instanceof NxTile) || !this.tiles.includes(tile)) return;
+    if (tile.hasAttribute("fixed")) return;
+
+    const step = COLUMN_STEPS[event.key];
+    if (event.altKey && step !== undefined) {
+      const slot = this.nextFreeSlot(tile, step);
+      if (!slot) return;
+      event.preventDefault();
+      this.settle(tile, slot);
+      return;
+    }
+
+    if (UNDOCK_KEYS.includes(event.key) && this.mayLeave(tile, event.metaKey)) {
+      event.preventDefault();
+      const order = usableItems(this.inSlotOrder);
+      const here = order.indexOf(tile);
+      const beside = order[here + 1] ?? order[here - 1];
+      this.release(tile);
+      if (beside) standOnItem(beside);
+    }
+  }
+
+  /**
+   * @param {HTMLElement} tile - A tile in the column.
+   * @param {number} step - Which way to look: 1 down the column, -1 up it.
+   * @returns {number} The nearest free slot from the tile's own that way, or 0
+   *   where every slot up to the end of the column is taken.
+   */
+  nextFreeSlot(tile, step) {
+    return this.freeSlotFrom(this.slotOf(tile) + step, step, tile);
+  }
+
+  /** @returns {number} The free slot on the screen nearest the head of the
+   *  column, which the keyboard's way into the dock puts a tile on, or 0
+   *  where every slot on the screen is taken. */
+  get firstFreeSlot() {
+    return this.freeSlotFrom(1, 1);
+  }
+
+  /**
+   * @param {number} slot - Where to start looking, that slot included.
+   * @param {number} step - Which way to look: 1 down the column, -1 up it.
+   * @param {HTMLElement} [carried] - The tile on its way, which does not count
+   *   as being in the way of itself.
+   * @returns {number} The first free slot from `slot` that way, or 0 where
+   *   every slot up to the end of the column is taken.
+   */
+  freeSlotFrom(slot, step, carried) {
+    for (let each = slot; each >= 1 && each <= this.slots; each += step) {
+      if (this.isFree(each, carried)) return each;
+    }
+    return 0;
   }
 
   /** @returns {number} How tall one slot is, which is how tall a tile is. */
@@ -1330,7 +2459,8 @@ class NxDock extends HTMLElement {
    * The fixed ones take the ends of the column in markup order, the head by
    * default and the foot where they say so. Everything else goes back to
    * where it was left, and anything without a place to go back to, or whose
-   * place is taken or off the screen, takes the first slot that is free.
+   * place is taken or off the screen, takes the first slot that is free. In a
+   * window too short for every tile, that slot is below the screen.
    */
   arrange() {
     const saved = recall("dock").places ?? {};
@@ -1357,9 +2487,12 @@ class NxDock extends HTMLElement {
       if (slot !== undefined && Number.isInteger(slot) && open(slot)) put(tile, slot);
       else waiting.push(tile);
     }
+    /* The first slot no tile has taken, which is on the screen where one is
+       free there and below it where none is. Taken slots are finitely many, so
+       there always is one, however short the window. */
     for (const tile of waiting) {
       let slot = 1;
-      while (!open(slot)) slot += 1;
+      while (taken.has(slot)) slot += 1;
       put(tile, slot);
     }
   }
@@ -1472,6 +2605,20 @@ class NxDock extends HTMLElement {
     this.dispatchEvent(new CustomEvent("nx-undock", {
       bubbles: true, detail: { value: tile.getAttribute("value") ?? "" },
     }));
+  }
+
+  /**
+   * Takes a tile out of the column and keeps where it stood, so the same
+   * tile taken again goes back there.
+   * @param {HTMLElement} tile
+   *
+   * For a tile whose application is no longer there to start, rather than one
+   * somebody carried out: nobody took it out of the dock, so nothing is
+   * forgotten and no `nx-undock` is raised. Where it held the keyboard, the
+   * column gives the keyboard to the tile that holds its Tab stop.
+   */
+  withdraw(tile) {
+    tile.remove();
   }
 
   /**
@@ -1659,15 +2806,33 @@ function pictureOf(tile, from) {
  * @attr leaving - Set while it is carried off the column and letting go would
  *   take it out of the dock.
  * @attr picture - It is that picture, rather than a tile of the dock or the
- *   floor.
+ *   floor. A picture takes neither the pointer nor the keyboard.
+ * @attr disabled - Gray it: a double click and Enter start nothing, and the
+ *   keyboard passes it by. Said to assistive technology through
+ *   `aria-disabled`.
  *
  * A double click starts it and a single click does nothing, which is what the
  * OpenStep guidelines require and why: a tile is moved by dragging it, and a
  * click that acted would fire whenever somebody began a drag and thought
  * better of it. It also keeps this the same as the File Viewer, where one
- * click chooses and two open.
+ * click chooses and two open. Enter is the double click and Space the single
+ * one, as everywhere else in the kit.
+ *
+ * It is a `menuitem` unless whatever built it named another role first. Its
+ * column or its floor decides which tile is in the Tab order.
  */
 class NxTile extends HTMLElement {
+  /** The attributes whose changes `attributeChangedCallback()` hears: only
+   *  `disabled`, which `aria-disabled` repeats. */
+  static observedAttributes = ["disabled"];
+
+  /** Says whether it is grayed, each time the page grays it or brings it back. */
+  attributeChangedCallback() {
+    if (!this.hasAttribute("picture")) {
+      this.setAttribute("aria-disabled", String(this.hasAttribute("disabled")));
+    }
+  }
+
   connectedCallback() {
     if (this.ready) return;
     this.ready = true;
@@ -1676,6 +2841,11 @@ class NxTile extends HTMLElement {
     art.className = "art";
     showArt(art, this.getAttribute("icon") ?? "");
     this.append(art);
+
+    if (!this.hasAttribute("picture")) {
+      if (!this.hasAttribute("role")) this.setAttribute("role", "menuitem");
+      this.attributeChangedCallback();
+    }
 
     const target = this.getAttribute("opens");
     if (target) {
@@ -1695,6 +2865,9 @@ class NxTile extends HTMLElement {
  * @property {string} opens - The name of the window it stands for.
  * @property {string} value - What it stands for, which is what the dock is
  *   told when the tile is carried there.
+ * @property {string} label - What the application is called, in the words
+ *   the page speaks. The tile carries it as its `title`, as a tile in the dock
+ *   does, which is what names it to whoever stands on it with the keyboard.
  */
 
 /**
@@ -1708,8 +2881,26 @@ class NxTile extends HTMLElement {
  * An application that has just been started does not simply appear there. Its
  * icon travels from whatever was used to start it, and the tile is in place
  * when it lands.
+ *
+ * The keyboard reaches the floor as one stop in the Tab order, Left and Right
+ * step along it, and Enter brings the application's window up, as a double
+ * click does. It is a `menu` laid out across, for the reason the dock is one.
+ * The tiles are drawn anew whenever an application starts or stops, and the
+ * keyboard stays on the tile of the application it was on.
  */
 class NxFloor extends HTMLElement {
+  connectedCallback() {
+    if (this.ready) return;
+    this.ready = true;
+    if (!this.hasAttribute("role")) this.setAttribute("role", "menu");
+    this.setAttribute("aria-orientation", "horizontal");
+    roveThrough(this,
+      () => [...this.querySelectorAll(":scope > nx-tile")]
+        .filter((tile) => tile instanceof HTMLElement)
+        .map((tile) => /** @type {HTMLElement} */ (tile)),
+      stepAlongARow);
+  }
+
   /**
    * Puts the icons there, in the order they were started.
    * @param {FloorTile[]} running - One for each.
@@ -1749,6 +2940,7 @@ class NxFloor extends HTMLElement {
     tile.setAttribute("icon", application.icon);
     tile.setAttribute("opens", application.opens);
     tile.setAttribute("value", application.value);
+    tile.setAttribute("title", application.label);
 
     const dock = document.querySelector("nx-dock");
     if (dock) {
@@ -1964,8 +3156,10 @@ class NxScroller extends HTMLElement {
 
     const overflow = view[how.length] - view[how.showing];
     const room = trough[how.room];
-    const size = Math.max(NxScroller.SMALLEST_KNOB,
-                          room * view[how.showing] / view[how.length]);
+    /* The least a knob is, which base.css states for every scroller, so the
+       F12 menu's scroller reads the same figure. */
+    const smallest = parseFloat(getComputedStyle(this).getPropertyValue("--smallest-knob")) || 0;
+    const size = Math.max(smallest, room * view[how.showing] / view[how.length]);
     knob.style[how.size] = size + "px";
     knob.style[how.edge] = (view[how.along] / overflow) * (room - size) + "px";
   }
@@ -1992,22 +3186,40 @@ class NxScroller extends HTMLElement {
   }
 }
 NxScroller.LINE = 18;            /* how far one press of an arrow moves the view */
-NxScroller.SMALLEST_KNOB = 16;   /* below this the knob is no longer a target */
 NxScroller.ROUNDING = 1;         /* what two sizes rounded to whole pixels can differ by */
 
 /* --- nx-shelf and nx-thing ---------------------------------------------- */
 
-/** A floor of icons, of which at most one is chosen at a time. */
+/**
+ * A floor of icons, of which at most one is chosen at a time.
+ *
+ * It is a `listbox` and each thing an `option`, the chosen one
+ * `aria-selected`. The keyboard reaches it as one stop in the Tab order and
+ * moves as `roveThrough()` says, with the arrows going by where the things are
+ * drawn, because a shelf wraps its things into as many rows as its width
+ * leaves. Space does what one click does, which chooses, and Enter what a
+ * double click does, which opens. A grayed thing is passed by.
+ */
 class NxShelf extends HTMLElement {
   connectedCallback() {
     if (this.ready) return;
     this.ready = true;
+    if (!this.hasAttribute("role")) this.setAttribute("role", "listbox");
     this.addEventListener("click", (event) => {
       const thing = closestTo(event, "nx-thing");
       if (!thing || !this.contains(thing)) return;
       if (thing.hasAttribute("disabled")) return;
       this.choose(thing);
     });
+    roveThrough(this, () => this.things, nearestThatWay);
+  }
+
+  /** @returns {HTMLElement[]} The things on this shelf, in the order they are
+   *  drawn, which is row by row. */
+  get things() {
+    return [...this.querySelectorAll(":scope > nx-thing")]
+      .filter((thing) => thing instanceof HTMLElement)
+      .map((thing) => /** @type {HTMLElement} */ (thing));
   }
 
   /** @param {HTMLElement} thing - The one to mark, clearing the others. */
@@ -2019,18 +3231,28 @@ class NxShelf extends HTMLElement {
 
 /**
  * One thing on a shelf: a picture with a name under it.
- * @attr icon - Which picture it carries.
+ * @attr icon - Which picture it carries, by the name showArt knows.
+ * @attr picture - The address of a picture of its own, such as a cover, shown
+ *   whole in place of the icon.
  * @attr label - The name under it.
  * @attr chosen - Draw it selected.
  * @attr value - What it hands over when it is used. Without one it cannot be
  *   carried or opened.
  * @attr dockable - It is an application, so the dock takes it when it is
  *   carried there.
+ * @attr disabled - Gray it: it is not carried, not opened, not chosen, and the
+ *   keyboard passes it by. Said to assistive technology through
+ *   `aria-disabled`.
+ *
+ * It is an `option` unless whatever built it named another role first, and
+ * says whether it is chosen through `aria-selected`, which follows `chosen`
+ * whenever the page sets or clears it.
  */
 class NxThing extends HTMLElement {
   connectedCallback() {
     if (this.ready) return;
     this.ready = true;
+    if (!this.hasAttribute("role")) this.setAttribute("role", "option");
 
     const slot = document.createElement("span");
     slot.className = "slot art";
@@ -2045,16 +3267,46 @@ class NxThing extends HTMLElement {
 
     this.append(slot, name);
     this.art = art;
+    this.drawPicture();
 
     if (this.hasAttribute("value")) this.carry();
-    this.draggable = this.canBeUsed;
+    this.attributeChangedCallback();
   }
 
-  /** Watched so that switching a thing off takes its drag handle with it. */
-  static get observedAttributes() { return ["disabled"]; }
+  /** The attributes whose changes `attributeChangedCallback()` hears:
+   *  `disabled`, which takes the drag handle with it and which
+   *  `aria-disabled` repeats, `chosen`, which `aria-selected` repeats, and
+   *  `picture`, whose arrival later replaces the icon. */
+  static get observedAttributes() { return ["disabled", "chosen", "picture"]; }
 
-  attributeChangedCallback() {
-    if (this.ready) this.draggable = this.canBeUsed;
+  /**
+   * Says whether it is grayed and whether it is chosen, and lets it be lifted
+   * only while it can be used, each time the page changes either.
+   * @param {string} [name] - Which attribute changed. Without one, all of
+   *   them are read, as the first time.
+   */
+  attributeChangedCallback(name) {
+    this.setAttribute("aria-disabled", String(this.hasAttribute("disabled")));
+    this.setAttribute("aria-selected", String(this.hasAttribute("chosen")));
+    if (!this.ready) return;
+    if (name === "picture") this.drawPicture();
+    else this.draggable = this.canBeUsed;
+  }
+
+  /**
+   * Shows the picture the thing carries in place of its icon, or the icon
+   * where it carries none. The icon stays what the thing flies as, and what
+   * stands while the picture is on its way.
+   */
+  drawPicture() {
+    if (!this.art) return;
+    const picture = this.getAttribute("picture");
+    if (picture) {
+      showPicture(this.art, picture);
+    } else {
+      this.art.classList.remove("picture");
+      showArt(this.art, this.getAttribute("icon") ?? "");
+    }
   }
 
   /** @returns {string} What this thing hands over when it is used, which is
@@ -2101,7 +3353,7 @@ class NxThing extends HTMLElement {
   /** @param {string} icon - Swap the picture without rebuilding the thing. */
   set icon(icon) {
     this.setAttribute("icon", icon);
-    if (this.art) showArt(this.art, icon);
+    this.drawPicture();
   }
 }
 
@@ -2184,7 +3436,7 @@ class NxAsk extends HTMLElement {
         </div>
         <div class="pane">
           <div class="lines"></div>
-          <input class="entry sunken" type="text" spellcheck="false" hidden>
+          <input class="entry" type="text" spellcheck="false" hidden>
           <div class="buttons" style="padding-right:0">
             <button data-answer="no"></button>
             <button data-answer="yes"></button>
@@ -2205,6 +3457,16 @@ class NxAsk extends HTMLElement {
 
     /** @type {((answer: boolean) => void) | null} */
     this.settle = null;
+    /** @type {Promise<unknown>} The question that stands, or the last one
+     *  answered: settled where none stands, which is how the panel starts. A
+     *  question put while another stands waits behind it, because the panel is
+     *  one panel and the second question would otherwise draw over the first
+     *  and leave whoever asked it waiting for an answer that never comes. */
+    this.standing = Promise.resolve();
+    /** @type {HTMLElement | null} What held the keyboard outside the panel as
+     *  the question standing now came up, which `close()` gives it back to.
+     *  `null` where nothing did, which is how the panel starts. */
+    this.heldBefore = null;
     this.returns = true;
     for (const button of [this.parts.safe, this.parts.acting]) {
       button.addEventListener("click", () => this.close(button.dataset.answer === "yes"));
@@ -2216,19 +3478,51 @@ class NxAsk extends HTMLElement {
        Return presses the acting button, and only that one: "No button except
        for the default button should be operable by the Return key." Where the
        panel said its default is dangerous, Return presses nothing at all and
-       the answer has to be clicked. */
+       the answer has to be clicked. Either way the panel takes the key, so the
+       browser does not press whichever button holds the keyboard as well: in a
+       dangerous panel that would be the answer Return must not give, and after
+       Return answered, the next question standing in the same buttons would be
+       answered by it too. A Return that ends an input method's composition is
+       that method's, and answers nothing. */
     /** @type {(event: KeyboardEvent) => void} */
     this.keys = (event) => {
+      if (event.isComposing) return;
       if (event.key === "Escape") this.close(false);
-      if (event.key === "Enter" && this.returns) this.close(true);
+      if (event.key === "Enter") {
+        event.preventDefault();
+        if (this.returns) this.close(true);
+      }
     };
 
     /* The mark says Return will press the button, so it has to stop saying so
        the moment Return would not. In a browser that is the document losing
        focus, which is this desk's version of the panel not being the key
-       window. */
-    /** @type {() => void} */
-    this.focusChanged = () => this.markTheReturnKey();
+       window. The window coming back is also where typing goes back to the
+       field: an address dropped from another window brings the panel up
+       while this one is behind. */
+    /** @type {(event: Event) => void} */
+    this.focusChanged = (event) => {
+      this.markTheReturnKey();
+      if (event.type === "focus" && this.asksForSomething()) this.parts.entry.focus();
+    };
+
+    /* While the panel asks for something typed, the field is where typing
+       goes, whatever else in the panel is pressed. A press on its text or its
+       frame would otherwise take the focus off the field, and that press is
+       the one somebody makes to bring this window forward. A button and the
+       field itself keep their own press. */
+    this.addEventListener("mousedown", (event) => {
+      if (!this.asksForSomething()) return;
+      if (event.target instanceof Element && event.target.closest("input, button")) return;
+      event.preventDefault();
+      this.parts.entry.focus();
+    });
+  }
+
+  /** @returns {boolean} Whether the panel is up and asking for something
+   *  typed. */
+  asksForSomething() {
+    return this.hasAttribute("data-open") && !this.parts.entry.hidden;
   }
 
   /**
@@ -2249,11 +3543,24 @@ class NxAsk extends HTMLElement {
   }
 
   /**
-   * Puts the question and waits for an answer.
+   * Puts the question once no other stands, and waits for an answer.
+   * @param {Question} question
+   * @returns {Promise<boolean>} True where the acting button was pressed.
+   *
+   * Questions are put in the order they were asked, one at a time.
+   */
+  ask(question) {
+    const answer = this.standing.then(() => this.put(question));
+    this.standing = answer;
+    return answer;
+  }
+
+  /**
+   * Puts the question now and waits for an answer.
    * @param {Question} question
    * @returns {Promise<boolean>} True where the acting button was pressed.
    */
-  ask({ name, subtitle, text, icon, confirm, cancel, field = false,
+  put({ name, subtitle, text, icon, confirm, cancel, field = false,
         secret = false, dangerous = false }) {
     const parts = this.parts;
     parts.name.textContent = name;
@@ -2289,6 +3596,10 @@ class NxAsk extends HTMLElement {
     this.returns = !dangerous;
     this.markTheReturnKey();
 
+    const holder = document.activeElement;
+    this.heldBefore = holder instanceof HTMLElement && holder !== document.body
+      && !this.contains(holder) ? holder : null;
+
     this.toggleAttribute("data-open", true);
     addEventListener("keydown", this.keys);
     addEventListener("focus", this.focusChanged);
@@ -2323,11 +3634,15 @@ class NxAsk extends HTMLElement {
    * @param {Question} question - As ask, and the field is shown.
    * @returns {Promise<string|null>} What was typed, or null where the panel was
    *   dismissed. Empty counts as dismissed, because a blank answer is not one.
+   *   A name or a code comes back without the spaces around it, so one of
+   *   spaces only is blank as well. A `secret` comes back exactly as typed,
+   *   because a space is part of a password like any other character.
    */
   async askFor(question) {
     const answered = await this.ask({ ...question, field: true });
     if (!answered) return null;
-    const typed = this.parts.entry.value.trim();
+    const value = this.parts.entry.value;
+    const typed = question.secret ? value : value.trim();
     return typed || null;
   }
 
@@ -2340,8 +3655,30 @@ class NxAsk extends HTMLElement {
     removeEventListener("keydown", this.keys);
     removeEventListener("focus", this.focusChanged);
     removeEventListener("blur", this.focusChanged);
+    this.giveTheKeyboardBack();
     this.settle?.(answer);
     this.settle = null;
+  }
+
+  /**
+   * Gives the keyboard back to `heldBefore` where it is in the panel, and
+   * otherwise takes it off the panel's own control.
+   *
+   * A closed panel is not drawn, so a button of it that kept the keyboard
+   * would hold it where nobody sees it, and the browser would take it away at
+   * its next redraw. WebKit then starts the next Tab inside the hidden panel,
+   * near the end of the document, and from there Tab runs off the page. Taken
+   * off here, it starts at the top of the page instead. A question queued
+   * behind this one notes the same holder again as it comes up.
+   */
+  giveTheKeyboardBack() {
+    const holder = this.heldBefore;
+    this.heldBefore = null;
+    const focused = document.activeElement;
+    if (!(focused instanceof HTMLElement) || !this.contains(focused)) return;
+    if (holder?.isConnected) holder.focus({ preventScroll: true });
+    /* What held it may be gone, or no longer able to hold it. */
+    if (this.contains(document.activeElement)) focused.blur();
   }
 }
 
@@ -2352,7 +3689,8 @@ class NxAsk extends HTMLElement {
  * @typedef {object} NotificationWords
  * @property {string} art - Which picture, by the name showArt knows.
  * @property {string} headline - The short line in the panel name's bold.
- * @property {string} message - The sentence under it.
+ * @property {string} message - The sentence under it. A line break in it
+ *   starts a new line.
  */
 
 /** How long the notifications below one that goes take to slide up into its
@@ -2486,12 +3824,25 @@ class NxNotifications extends HTMLElement {
 
 /* --- nx-viewer ---------------------------------------------------------- */
 
+/** The attribute of nx-viewer that names each of its bands to assistive
+ *  technology, by the property that holds the band: `keep` for the shelf,
+ *  `path` and `contents`. The kit holds no words of its own, so the page sets
+ *  them in the language it speaks, and a band whose attribute is missing
+ *  carries no name. */
+const VIEWER_BAND_NAMES = Object.freeze({
+  keep: "shelf-label",
+  path: "path-label",
+  contents: "contents-label",
+});
+
 /**
  * One icon in the viewer: a step of the path, a thing in the contents, or one
  * kept on the shelf.
  * @typedef {object} ViewerEntry
  * @property {string} [label] - The name under it.
  * @property {string} [icon] - Which picture, by the name showArt knows.
+ * @property {string} [picture] - The address of a picture of its own, shown in
+ *   place of the icon.
  * @property {string} [value] - What choosing it hands over. Left out, it hands
  *   nothing over.
  * @property {boolean} [folder] - In the contents, that it has more inside.
@@ -2512,8 +3863,20 @@ class NxNotifications extends HTMLElement {
  * serves machines, a shared directory, or anything else that is a place with
  * things in it.
  *
+ * The shelf, the path and the contents are one stop for Tab each, and each
+ * answers the keyboard as it answers the pointer: Space is one click, so on
+ * the shelf it visits, on the path it goes back to that step, and in the
+ * contents it chooses, and Enter is a double click, which opens. Drawn anew,
+ * a band keeps the keyboard where it held it, on the thing standing for the
+ * same value where that is still there.
+ *
  * @attr status - The line under the shelf, where the page has nothing more
  *   particular to say.
+ * @attr shelf-label - What the shelf is called to assistive technology, as
+ *   its `aria-label`. Each band is a list the keyboard reaches, and a list
+ *   needs a name. Without the attribute it has none.
+ * @attr path-label - What the path is called, the same way.
+ * @attr contents-label - What the contents are called, the same way.
  * @fires nx-path - A step of the path was chosen, carrying its index in
  *   `detail.index` and its value in `detail.value`.
  * @fires nx-visit - Something on the shelf was clicked once, carrying its
@@ -2570,9 +3933,20 @@ class NxViewer extends HTMLElement {
     this.status.className = "status";
     this.status.textContent = this.getAttribute("status") ?? "";
 
+    /* One row, which never wraps and scrolls sideways instead, so Left and
+       Right step along it and Up and Down are left to its scroller. The last
+       step is where you are, and it wears `chosen`, so the keyboard reaches
+       the path there. */
     /** @type {HTMLDivElement} */
     this.path = document.createElement("div");
     this.path.className = "path";
+    this.path.setAttribute("role", "listbox");
+    this.path.setAttribute("aria-orientation", "horizontal");
+    roveThrough(this.path,
+      () => [...this.path.querySelectorAll(":scope > nx-thing")]
+        .filter((step) => step instanceof HTMLElement)
+        .map((step) => /** @type {HTMLElement} */ (step)),
+      stepAlongARow);
     this.path.addEventListener("click", (event) => {
       const thing = closestTo(event, "nx-thing");
       if (!thing || !this.path.contains(thing)) return;
@@ -2597,6 +3971,28 @@ class NxViewer extends HTMLElement {
     scroller.append(this.contents);
 
     this.append(this.keep, this.status, way, scroller);
+    this.nameTheBands();
+  }
+
+  /** @returns {string[]} The attributes `attributeChangedCallback()` hears:
+   *  the three of `VIEWER_BAND_NAMES`. */
+  static get observedAttributes() { return Object.values(VIEWER_BAND_NAMES); }
+
+  /** Names the bands again whenever the page changes what one is called. An
+   *  attribute set before the viewer is built is read when it is. */
+  attributeChangedCallback() {
+    if (this.ready) this.nameTheBands();
+  }
+
+  /** Gives each band the name its attribute holds as its `aria-label`, and
+   *  takes the name away where the attribute is gone. */
+  nameTheBands() {
+    for (const [band, attribute] of Object.entries(VIEWER_BAND_NAMES)) {
+      const name = this.getAttribute(attribute);
+      const element = /** @type {HTMLElement} */ (this[/** @type {"keep" | "path" | "contents"} */ (band)]);
+      if (name) element.setAttribute("aria-label", name);
+      else element.removeAttribute("aria-label");
+    }
   }
 
   /**
@@ -2638,6 +4034,7 @@ class NxViewer extends HTMLElement {
   thing(entry) {
     const thing = document.createElement("nx-thing");
     thing.setAttribute("icon", entry.icon ?? "");
+    if (entry.picture) thing.setAttribute("picture", entry.picture);
     thing.setAttribute("label", entry.label ?? "");
     if (entry.value !== undefined) thing.setAttribute("value", entry.value);
     thing.toggleAttribute("dockable", Boolean(entry.dockable));
@@ -2649,6 +4046,130 @@ class NxViewer extends HTMLElement {
     const arrow = document.createElement("i");
     arrow.className = "step-arrow";
     return arrow;
+  }
+}
+
+/* --- choosing among cells and rows ---------------------------------------- */
+
+/**
+ * What a row of choice cells, a list of rows or a column of cells that act is
+ * for, as its `choosing` attribute says. The cells look alike whatever they
+ * do, so this is what decides the roles assistive technology hears and which
+ * state an item's `chosen` stands for.
+ * @type {Readonly<{Each: "each", OneOf: "one-of", Page: "page", Row: "row", Press: "press"}>}
+ */
+const Choosing = Object.freeze({
+  /** Each cell turns one thing on or off by itself, as a board is seated or
+   *  not: a button that is pressed or not, `aria-pressed`. */
+  Each: "each",
+  /** One cell is in force among them, as a machine is of one type: a radio
+   *  group, `aria-checked`. */
+  OneOf: "one-of",
+  /** Each cell shows one page of the window in place of the others: a tab
+   *  list, `aria-selected`. */
+  Page: "page",
+  /** One row of a selection list is chosen: a list box, `aria-selected`. */
+  Row: "row",
+  /** Each cell does something when it is pressed and is never chosen, as a
+   *  memory bank moves on to its next size: a button with no state. */
+  Press: "press",
+});
+
+/**
+ * The role of a group, the role of each of its items, and the state the
+ * item's `chosen` is written into, by `Choosing`. `state` is null for
+ * `Choosing.Press`, whose items carry none.
+ * @type {Readonly<Record<string, {group: string, item: string, state: string | null}>>}
+ */
+const CHOOSING_ROLES = Object.freeze({
+  [Choosing.Each]: { group: "group", item: "button", state: "aria-pressed" },
+  [Choosing.OneOf]: { group: "radiogroup", item: "radio", state: "aria-checked" },
+  [Choosing.Page]: { group: "tablist", item: "tab", state: "aria-selected" },
+  [Choosing.Row]: { group: "listbox", item: "option", state: "aria-selected" },
+  [Choosing.Press]: { group: "group", item: "button", state: null },
+});
+
+/** What an item of a group is: one of its cells, one of its rows, a module of
+ *  Preferences, or a memory bank, which stands in a row with its name. Only
+ *  the group's own items count, so a group inside a group keeps its own. */
+const CHOICE_ITEMS = ":scope > .choice, :scope > .option, :scope > .module, :scope > .bank-row > .bank";
+
+/** The attribute a group's markup says what it is for in, with one of
+ *  `Choosing` as its value. */
+const CHOOSING_ATTRIBUTE = "choosing";
+
+/** The groups that are wired already, so a second call leaves them be. */
+const CHOOSING_WIRED = new WeakSet();
+
+/**
+ * @param {HTMLElement} group - A group of choices.
+ * @returns {HTMLElement[]} Its items, in the order they stand.
+ */
+function choicesOf(group) {
+  return [...group.querySelectorAll(CHOICE_ITEMS)]
+    .filter((item) => item instanceof HTMLElement)
+    .map((item) => /** @type {HTMLElement} */ (item));
+}
+
+/**
+ * Lets the keyboard and assistive technology choose among a group's items.
+ * @param {HTMLElement} group - The row of cells or the list, which stays in
+ *   the page while its items are drawn again.
+ * @param {string} choosing - What it is for, one of `Choosing`.
+ *
+ * The group is one stop in the Tab order. The arrows go to the item nearest
+ * that way as the items are drawn, so a row, a column and a row that wraps are
+ * all answered without being told which they are. They move the keyboard
+ * without choosing, as on a shelf, because choosing changes the machine or
+ * the whole interface, and a press of an arrow that did so would change it
+ * once for every item passed on the way. Space and Enter choose by clicking
+ * the item, which is what the pointer does, so whoever listens for the click
+ * hears the keyboard as well. An item that is `disabled`, `hidden` or `away`
+ * is passed by and never chosen.
+ *
+ * Each item's role and state are written from its `chosen` and `disabled`
+ * whenever an item arrives or either attribute changes, so whoever draws the
+ * items goes on writing `chosen` alone. An item drawn again keeps the keyboard
+ * where it carries the `value` of the one that held it (`holdOneTabStop()`).
+ *
+ * Wired once per group. A second call for the same group does nothing.
+ */
+function chooseAmong(group, choosing) {
+  const roles = CHOOSING_ROLES[choosing];
+  if (!roles || CHOOSING_WIRED.has(group)) return;
+  CHOOSING_WIRED.add(group);
+  group.setAttribute("role", roles.group);
+
+  const describe = () => {
+    for (const item of choicesOf(group)) {
+      item.setAttribute("role", roles.item);
+      if (roles.state) item.setAttribute(roles.state, String(item.hasAttribute("chosen")));
+      if (item.hasAttribute("disabled")) item.setAttribute("aria-disabled", "true");
+      else item.removeAttribute("aria-disabled");
+    }
+  };
+  new MutationObserver(describe).observe(group, {
+    subtree: true, childList: true, attributes: true, attributeFilter: ["chosen", "disabled"],
+  });
+  describe();
+
+  roveThrough(group, () => choicesOf(group), nearestThatWay, EnterDoes.Click);
+}
+
+/**
+ * Wires every group the markup says is for choosing among, by its
+ * `choosing` attribute.
+ * @param {ParentNode} [root] - Where to look; the whole document where it is
+ *   left out.
+ *
+ * Called once the page's markup is in place. A group that comes later is
+ * wired by `chooseAmong()` itself.
+ */
+function wireTheChoices(root = document) {
+  for (const group of root.querySelectorAll(`[${CHOOSING_ATTRIBUTE}]`)) {
+    if (group instanceof HTMLElement) {
+      chooseAmong(group, group.getAttribute(CHOOSING_ATTRIBUTE) ?? "");
+    }
   }
 }
 
@@ -2679,6 +4200,9 @@ class NxViewer extends HTMLElement {
  *   the travel off it so it does not trail behind the hand.
  * @attr fixed - Set where there is only one step, so the control reads as a
  *   statement rather than as a choice.
+ * @attr disabled - Set while the slider can't be used, as a switch's input
+ *   is: it takes neither the pointer nor the keys nor the focus, and no tick
+ *   stands out as the one in force.
  * @fires nx-slide - `{ value }` of the step landed on, whenever that changes.
  *
  * Its steps, its unit and its value are kept from whenever they are given and
@@ -2691,6 +4215,24 @@ class NxSlider extends HTMLElement {
 
   /** @type {string} What the figures are counted in, as last given. */
   words = "";
+
+  static observedAttributes = ["disabled"];
+
+  /** Keeps the focus and what assistive technology hears in step with
+   *  `disabled`, whenever it is set or taken away. */
+  attributeChangedCallback() {
+    this.followDisabled();
+  }
+
+  /** A slider that can't be used leaves the tab order and says so; one that
+   *  can comes back into it. */
+  followDisabled() {
+    if (!this.ready) return;
+    const disabled = this.hasAttribute("disabled");
+    this.tabIndex = disabled ? -1 : 0;
+    if (disabled) this.setAttribute("aria-disabled", "true");
+    else this.removeAttribute("aria-disabled");
+  }
 
   connectedCallback() {
     if (this.ready) return;
@@ -2725,8 +4267,8 @@ class NxSlider extends HTMLElement {
 
     this.append(this.unit, scale);
 
-    this.tabIndex = 0;
     this.setAttribute("role", "slider");
+    this.followDisabled();
     this.wire();
     this.drawTheTicks();
     this.draw();
@@ -2769,11 +4311,17 @@ class NxSlider extends HTMLElement {
       this.steps.map((step, at) => {
         const tick = document.createElement("span");
         tick.className = "tick";
-        tick.textContent = step.tick ?? "";
+        /* The figure is centered on the tick by a transform of its own, so the
+           tick and its line stand where a box does, on a whole pixel, rather
+           than half a pixel along and drawn blurred across two. */
+        const figure = document.createElement("span");
+        figure.className = "figure";
+        figure.textContent = step.tick ?? "";
+        tick.append(figure);
         /* Under the middle of the knob when it stands on this step, which is
            half a knob in plus that step's share of the room it travels. */
         tick.style.left =
-          `calc(var(--knob-width) / 2 + (100% - var(--knob-width)) * ${at / last})`;
+          `calc(var(--slider-knob-width) / 2 + (100% - var(--slider-knob-width)) * ${at / last})`;
         return tick;
       })));
   }
@@ -2803,9 +4351,11 @@ class NxSlider extends HTMLElement {
     /* In per cent of the room the knob has to travel, which is the trough less
        the knob itself. Stated that way rather than in pixels, so it is right
        before the trough has been laid out and stays right when it changes
-       width. */
+       width. Rounded to a whole pixel, because a transform is not put on
+       pixels the way a box is, and a knob standing half a pixel along is
+       drawn blurred across two. */
     this.knob.style.transform =
-      `translateX(calc((100cqw - var(--knob-width)) * ${at / last}))`;
+      `translateX(round(nearest, calc((100cqw - var(--slider-knob-width)) * ${at / last}), 1px))`;
     this.setAttribute("aria-valuenow", String(at));
     this.setAttribute("aria-valuetext", this.steps[at]?.label ?? "");
 
@@ -2819,7 +4369,7 @@ class NxSlider extends HTMLElement {
   /** Listens for the pointer on the trough and for the arrow keys. */
   wire() {
     this.trough.addEventListener("pointerdown", (event) => {
-      if (this.hasAttribute("fixed")) return;
+      if (this.hasAttribute("fixed") || this.hasAttribute("disabled")) return;
       this.setAttribute("dragging", "");
       this.trough.setPointerCapture(event.pointerId);
       this.reachFor(event);
@@ -2835,7 +4385,7 @@ class NxSlider extends HTMLElement {
 
     this.addEventListener("keydown", (event) => {
       const by = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[event.key];
-      if (by === undefined || this.hasAttribute("fixed")) return;
+      if (by === undefined || this.hasAttribute("fixed") || this.hasAttribute("disabled")) return;
       event.preventDefault();
       this.land((this.at ?? 0) + by);
     });
@@ -3238,16 +4788,38 @@ export function defineTheKit() {
 }
 
 export {
+  ARRANGE_FAST_PX,
+  ARRANGE_STEP_PX,
+  ARROW_WAYS,
+  Arranging,
   CHART_COLUMNS,
   CHART_LAMPS,
+  CHOICE_ITEMS,
+  CHOOSING_ATTRIBUTE,
+  CHOOSING_ROLES,
+  CHOOSING_WIRED,
+  CLICK_KEY,
+  COLUMN_STEPS,
+  CONTEXT_MENU_KEY,
+  Choosing,
   DESK_WAS_NEW,
+  DOUBLE_CLICK_KEY,
+  EDGE_SLACK_PX,
+  ESCAPE_KEY,
+  EnterDoes,
+  FIRST_KEY,
   FLIGHT_MS,
   GRIP_PX,
+  HELD_ACROSS_PX,
+  HELD_DOWN_PX,
+  LAST_KEY,
   LEDS_ARRIVED,
   LEDS_FOLLOW_MS,
   LEDS_HOT_FROM,
   LEDS_IN_A_ROW,
   LEDS_WARM_FROM,
+  MODIFIER_KEYS,
+  MOVE_KEY,
   NEAR_FLIGHT_MS,
   NxAsk,
   NxChart,
@@ -3266,14 +4838,26 @@ export {
   NxTile,
   NxViewer,
   NxWindow,
+  RESIZE_KEY,
+  RIGHT_BUTTON,
+  ROW_STEPS,
+  SHIFTED_CONTEXT_MENU_KEY,
   SLIDE_MS,
   STORE,
   SVG_NS,
+  TAB_KEY,
+  UNDOCK_KEYS,
+  USABLE_ATTRIBUTES,
+  VIEWER_BAND_NAMES,
   WAYS,
   ZOOM_MS,
   ZOOM_RECTANGLES,
   alongTheGreen,
+  asksForAContextMenu,
   between,
+  choicesOf,
+  chooseAmong,
+  closeButtonName,
   closestTo,
   deskIsNew,
   deskPoint,
@@ -3281,18 +4865,37 @@ export {
   deskRoom,
   deskScale,
   draggable,
+  entriesOf,
   fly,
+  gapBetween,
   gatherWindows,
   gesture,
+  heldOnTheDesk,
+  holdOneTabStop,
+  keyThroughEntries,
+  keyThroughItems,
   liftable,
+  nameTheCloseButtons,
+  nearestThatWay,
   onDesk,
+  overhang,
   pictureOf,
   readState,
   recall,
   remember,
   restoreFront,
+  rightClick,
+  roveThrough,
   setDeskScale,
   showArt,
+  showPicture,
+  standOnItem,
+  stepAlong,
+  stepAlongARow,
+  stepDownAColumn,
   stillness,
+  usableEntries,
+  usableItems,
+  wireTheChoices,
   zoom,
 };

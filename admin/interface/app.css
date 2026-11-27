@@ -26,9 +26,11 @@
    the original shows wherever there is nothing to scroll. */
 nx-window[name="preferences"] .modules {
   /* As tall as one cell, its scroller and the sunken frame around both,
-     rather than taking the room the panel needs. */
+     rather than taking the room the panel needs. The frame is three lines of
+     --edge-border: its own at the top and the foot (base.css), and the inner
+     line every scroller keeps inside the top one (scroller.css). */
   flex: 0 0 auto;
-  height: calc(var(--module-pitch) + var(--scroller) + 2px);
+  height: calc(var(--module-pitch) + var(--scroller) + 3 * var(--edge-border));
 }
 
 nx-window[name="preferences"] .module-row {
@@ -58,6 +60,14 @@ nx-window[name="preferences"] .module-row {
    by putting a mark in it. */
 .module[chosen] { background: var(--white); }
 
+/* Where the keyboard is: the kit's black ring inside the cell's raised edge,
+   as a tile of the dock wears it, because the cells touch and the sunken row
+   around them leaves no room outside. */
+.module:focus-visible {
+  outline: var(--focus-ring) solid var(--black);
+  outline-offset: calc(-1 * (var(--edge-border) + var(--focus-gap) + var(--focus-ring)));
+}
+
 /* Each module's own picture, at its own size: they are bitmaps and differ,
    52 by 49 for Localization and 66 by 57 for Monitor, so nothing here scales
    them to a common box. */
@@ -74,33 +84,15 @@ nx-window[name="preferences"] .module-row {
 /* NetInstallHelper's open package with the globe, which NeXT drew for
    software arriving over the network. */
 .module[value="updates"] .art { background-image: var(--Updates); }
+/* The Installer's open package with the arrow, which NeXT drew for putting
+   software on a machine. */
+.module[value="software"] .art { background-image: var(--Installer); }
 
 /* The chosen module's own name, as Preferences itself called it. */
 .module-name {
   margin: 0;
   padding: var(--reading-gap) 3px;
   font-weight: bold;
-}
-
-/* A list of choices, in NeXT's white. One is in force, and the one in force is
-   drawn the way NeXTSTEP drew a selected row, which is the colors turned
-   around rather than a mark beside it. */
-.options {
-  background: var(--white);
-  min-height: 100%;
-}
-
-.option {
-  height: var(--row);
-  display: flex;
-  align-items: center;
-  padding: 0 6px;
-  cursor: default;
-}
-
-.option[chosen] {
-  background: var(--black);
-  color: var(--white);
 }
 
 /* --- the terminal window -------------------------------------------------- */
@@ -144,21 +136,33 @@ nx-terminal .xterm-viewport::-webkit-scrollbar {
 }
 
 
-/* --- a titled group of buttons ------------------------------------------- */
+/* --- the pages of the Preferences window -------------------------------- */
 
-/* What Preferences uses wherever it offers a choice of a few: a groove around
-   the group with its name set into the top of it, and the buttons in a row
-   that touch. Measured off the Keyboard module on the running system: the
-   groove is one row of shadow with one of light inside it, and the chosen
-   button is white where the others are gray. */
-/* The one child of the scroller, holding whichever module's panel is up. */
-.module-panel { min-height: 100%; }
+/* What stands under the module row, holding whichever module's page is up and
+   taking the rest of the window. Nothing in it scrolls but a list, which
+   carries a scroller of its own. */
+.module-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
 
-/* One module's own page inside it. Named for the module rather than `panel`,
-   which is the name the kit's own attention panel already carries: a bare rule
-   for that one reaches inside `nx-ask` and moves its title bar off the frame.
-   `tests/test_kit.py` holds this interface to naming nothing the kit builds. */
-.module-page { padding: 10px; }
+/* One module's own page inside it, on the window's own edge as the module row
+   is, so a group stands nine points from the frame on every side. Named for
+   the module rather than `panel`, which is the name the kit's own attention
+   panel already carries: a bare rule for that one reaches inside `nx-ask` and
+   moves its title bar off the frame. `tests/test_kit.py` holds this interface
+   to naming nothing the kit builds. */
+.module-page {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* The languages fill the page, as the one list Localization holds. */
+nx-scroller.languages { flex: 1 1 auto; min-height: 0; }
 
 /* A page of several titled groups, one under the other with the air the
    Keyboard module leaves between its own. */
@@ -168,6 +172,106 @@ nx-terminal .xterm-viewport::-webkit-scrollbar {
   align-content: start;
 }
 .module-page.groups .group > label.two-state { margin: 3px 0; }
+
+/* The software catalog: six rows high, so one entry still reads as a list,
+   and the rows are the Installer's, with the mark column kept for whether a
+   package is on the card. */
+nx-scroller.packages { flex: 0 0 auto; height: calc(var(--row) * 6 + 2px); }
+
+/* While an address is dragged over the list, the list says it will take it:
+   in the receiving green, with a dashed black edge two wide, six on and six
+   off, running against the clock. The edge is four gradients, one along each
+   side, and running is their positions moving: the top to the left, the left
+   down, the foot to the right and the right up. Standing still where the
+   system asks for less motion. phranck's choice on the mockup of #750. */
+nx-scroller.packages[droppable] .options {
+  background-color: var(--receiving);
+  background-image:
+    linear-gradient(90deg, var(--black) 50%, transparent 50%),
+    linear-gradient(90deg, var(--black) 50%, transparent 50%),
+    linear-gradient(0deg, var(--black) 50%, transparent 50%),
+    linear-gradient(0deg, var(--black) 50%, transparent 50%);
+  background-repeat: repeat-x, repeat-x, repeat-y, repeat-y;
+  background-size: 12px 2px, 12px 2px, 2px 12px, 2px 12px;
+  background-position: 0 0, 0 100%, 0 0, 100% 0;
+  animation: receiving 0.9s linear infinite;
+}
+@keyframes receiving {
+  to { background-position: -12px 0, 12px 100%, 0 12px, 100% -12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  nx-scroller.packages[droppable] .options { animation: none; }
+}
+
+/* A row of the package list carries the entry's cover, or the icon of its
+   kind, as a square as tall as the row allows, between the mark column and
+   the name. */
+#software-list .system { grid-template-columns: max-content max-content 1fr max-content; }
+.software-cover { width: 18px; height: 18px; background-size: contain; }
+
+/* The picture's column of the Software Entry window: a square the cover
+   fills whole, and the switch that takes it off under it, at the column's
+   left edge and in ordinary type rather than a label's bold. Without a cover
+   the icon of the entry's kind stands in the middle at twice the size it was
+   drawn for, because a whole multiple keeps every pixel of the bitmap square,
+   and twice fills the square nearly as the cover does. */
+.software-side {
+  display: grid;
+  align-content: start;
+  gap: var(--reading-gap);
+}
+.software-side nx-portrait {
+  position: relative;
+  aspect-ratio: 1;
+  padding: 0;
+  align-content: center;
+  overflow: hidden;
+}
+/* Laid over the whole inside of the square rather than sized in the grid,
+   where a height in percent finds nothing to be a percentage of. */
+.software-side nx-portrait .icon { width: 96px; height: 96px; }
+.software-side nx-portrait .art.picture {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  background-size: cover;
+}
+.software-side label.two-state { justify-self: start; font-weight: normal; }
+
+/* A shipped entry removed here, still listed so it can be brought back, in
+   the gray a disabled menu entry wears: it is here and not for now. */
+.system.gone:not([chosen]) { color: var(--dark); }
+
+/* A row whose first button does something of another kind than the rest
+   stands that one apart at the left: Restore, which undoes what Remove, Edit
+   and Add do, and View Origin, which leaves the form for a page elsewhere
+   rather than doing anything to the entry. Hidden, it takes no room, and the
+   others stand at the right as in any row. */
+.buttons.parted > :first-child { margin-right: auto; }
+
+/* The form an entry is edited in: the labels right aligned in a column of
+   their own, as every reading is, and each field to the right of its label,
+   level with the first line of what it holds. Nothing in it is cut off, so
+   a field's focus ring stands whole. */
+.software-form { overflow: visible; }
+.software-form nx-row { grid-template-columns: 96px 1fr; align-items: start; }
+.software-form nx-row > label { padding-top: 3px; }
+.software-form nx-popup { justify-self: start; }
+
+/* A field that cannot be left empty carries a star after its label, which
+   is what a form says that with everywhere. Written by the stylesheet rather
+   than into the words, so every language marks it the same way. */
+.software-form label.required::after { content: " *"; }
+
+/* Choices of the same kind side by side, two to a row, with their words
+   beside them as every switch in this interface has. */
+.software-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 12px; padding-top: 2px; }
+.software-choices label.two-state { font-weight: normal; text-align: left; }
+
+/* The digest and its algorithm on one line, the field taking what the pop-up
+   list leaves. */
+.software-pair { display: grid; grid-template-columns: 1fr max-content; gap: 8px; align-items: center; }
 
 /* The manual choice with the button that acts on it standing to its right,
    on the same line, so the button reads as belonging to that choice. */
@@ -201,86 +305,6 @@ nx-terminal .xterm-viewport::-webkit-scrollbar {
 .corners .right { grid-column: 3; justify-self: start; }
 .corners .top { margin-top: 3px; }
 .corners .bottom { margin-top: 27px; }
-
-.group {
-  position: relative;
-  margin: 0;
-  /* A fieldset will not go below its content's width without this, which is
-     the one thing about it that is not like any other box. */
-  min-width: 0;
-  /* The groove runs through the middle of the title, so the content begins
-     that half plus the air the original leaves under it. */
-  padding: calc(var(--line) / 2 + 10px) 12px 12px;
-  border: 0;
-}
-
-/* The groove, drawn here rather than as the fieldset's own border.
-   A browser places that border itself, from the height of the legend, and
-   where its arithmetic falls on half a pixel the line comes out as a blend of
-   two grays across two rows. Measured in Chrome 152: sharp at a title height
-   of 17 and soft at 16, 18 and 20, which is a rule about the browser rather
-   than about this design. Drawn from a length this stylesheet states, it lands
-   where it is put, in every browser and at every size.
-
-   The kit's groove, as base.css states it: two rectangles lit against each
-   other, which is a notch cut into a surface that stays where it is. Not the
-   sunken edge, which says the surface inside it sits lower, and which this
-   group's does not. */
-.group::before {
-  content: "";
-  position: absolute;
-  inset: calc(var(--line) / 2) 0 0;
-  border: 1px solid;
-  border-image: var(--groove);
-  pointer-events: none;
-}
-
-/* The title, centered, sitting over the groove and carrying the face color so
-   that both rows of it stop at the words. Its own padding is how far short of
-   them they stop. A fieldset cuts its border for a legend and leaves an inset
-   shadow alone, so the light row would otherwise run on behind the word.
-   Taken out of the flow as well, because a legend left in it puts the
-   fieldset's padding box underneath itself, and everything positioned against
-   that box then begins half a title too low. */
-.group legend {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  width: max-content;
-  margin-inline: auto;
-  padding: 0 6px;
-  font-size: var(--text-size);
-  line-height: var(--line);
-  background: var(--light);
-}
-
-/* The buttons of one group, touching, in the middle of it. */
-.choices {
-  display: flex;
-  justify-content: center;
-}
-
-/* One of them. The same raised cell as a module picture, which is the one
-   shape this interface gives anything that can be chosen.
-
-   As tall as what stands in it and its padding, rather than a height written
-   down: the letter is the size that button sets, so the tallest of them is
-   what the row is built from, and a number here would be that number plus
-   whatever air was left over. They are in a flex row, so all five take the
-   height of the tallest. */
-.choice {
-  min-width: 60px;
-  flex: 0 0 auto;
-  display: grid;
-  place-items: center;
-  background: var(--light);
-  border: 1px solid;
-  border-image: var(--raised);
-  cursor: default;
-  padding: 4px 8px;
-}
-.choice[chosen] { background: var(--white); }
 
 /* --- the four memory banks ------------------------------------------------
 
@@ -337,6 +361,10 @@ nx-terminal .xterm-viewport::-webkit-scrollbar {
   border-image: none;
   border-color: transparent;
 }
+
+/* Where the keyboard is, as on a button: the kit's black ring, standing off
+   the socket's sunken edge. */
+.bank:focus-visible { outline: var(--focus-ring) solid var(--black); outline-offset: var(--focus-gap); }
 
 /* Named for the bank it sits in rather than for what it is, because Preferences
    has modules of its own further up this file and one stylesheet cannot hold
@@ -445,26 +473,23 @@ nx-terminal .xterm-viewport::-webkit-scrollbar {
   white-space: pre-line;
 }
 
-/* The six systems, as a list in NeXT's white with one of them chosen. The same
-   shape the Preferences window gives the six languages, because it is the same
-   question: one of a set, and the set is short enough to show whole. */
+/* The six systems, as the kit's selection list with one of them chosen. The
+   same shape the Preferences window gives the six languages, because it is the
+   same question: one of a set, and the set is short enough to show whole, so
+   it stands in a sunken edge of its own rather than in a scroller. */
 .systems {
-  background: var(--white);
-  border: 1px solid;
+  min-height: 0;
+  border: var(--edge-border) solid;
   border-image: var(--sunken);
 }
 
-/* One system: whether it is here, its name, and what it costs. Three columns
-   rather than two, because whether it is here and how large it is are two
-   facts and one of them was hiding the other. */
+/* One system: whether it is here, its name, and what it costs, in a row of the
+   kit's list. Three columns rather than two, because whether it is here and
+   how large it is are two facts and one of them was hiding the other. */
 .system {
   display: grid;
   grid-template-columns: max-content 1fr max-content;
-  align-items: center;
   gap: 8px;
-  height: var(--row);
-  padding: 0 6px;
-  cursor: default;
 }
 
 /* The mark for a system that is already on the card, which is NeXT's own from
@@ -477,17 +502,6 @@ nx-terminal .xterm-viewport::-webkit-scrollbar {
   background-position: center;
 }
 .system-mark[here] { background-image: var(--Check); }
-
-/* On the row that is chosen the mark would be black on black, so it is turned
-   round the way the words above it are. */
-.system[chosen] .system-mark[here] { filter: invert(1); }
-
-/* The one chosen, drawn the way NeXTSTEP drew a selected row: the colors
-   turned around rather than a mark put beside it. */
-.system[chosen] {
-  background: var(--black);
-  color: var(--white);
-}
 
 /* What it costs to fetch, or that it is here already. In the smaller type the
    interface uses for what it says about itself rather than for what can be
@@ -517,6 +531,14 @@ nx-terminal .xterm-viewport::-webkit-scrollbar {
   height: 100%;
   width: 0;
   background: var(--dark);
+}
+
+/* Under an entry of the File Viewer while its download runs, close under its
+   name. 72 pixels, half again the 48 of an icon, which is what the mockup of
+   28 October 2026 settled. */
+nx-thing .gauge {
+  width: 72px;
+  margin: 2px auto 0;
 }
 
 
@@ -574,6 +596,18 @@ nx-row .beside nx-field { flex: 1 1 auto; min-width: 0; }
    picture and the readings beside it, rather than by the step inside a list. */
 nx-window[name="activity"] .info-body + .readings { margin-top: var(--portrait-gap); }
 
+/* The log's two cells stand apart from the text under them, which is set in
+   the kit's monospace face so that each line keeps its columns. */
+.log-choices { margin-bottom: 10px; }
+.log-text {
+  margin: 0;
+  padding: 6px 8px;
+  font-family: Inconsolata, monospace;
+  font-size: 12px;
+  line-height: 1.35;
+  white-space: pre;
+}
+
 /* A chart with its figures under it. The label stands at the top of the
    chart, at the height it has beside a row of lamps, so every label in the
    window keeps one rhythm. It has the row's one pixel edge as well, unseen,
@@ -595,6 +629,10 @@ nx-row.charted label {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* What a reading's figures mean, straight under them. The grid's gap is the
+   space above it, so the note's own margin, which parts a note from a group
+   above it elsewhere, is left out here. */
+.charted-reading .note { margin: 0; }
 
 
 /* --- a document in preview ------------------------------------------------ */
@@ -655,7 +693,7 @@ nx-row.charted label {
    in the notes looks as it will once it is typed there. At that size its
    capitals are as tall as the prose's. */
 .document code,
-.document pre { font: var(--terminal-size)/1 var(--terminal-font); }
+.document pre { font: var(--terminal-size)/1 var(--mono); }
 
 /* Code inside a sentence stands on the pink a window gives what has to be
    noticed, so a command reads as apart from the words around it. phranck

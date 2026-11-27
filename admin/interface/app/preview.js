@@ -13,15 +13,17 @@
 
 import { currentLanguage, t } from "../strings.js";
 import { drawPicture } from "./grab.js";
+import { latestOnly } from "./latest.js";
 import { render } from "./markdown.js";
 import { wasTaken } from "./outcome.js";
 import { byId, menuEntry, theMenu, theWindow } from "./page.js";
 import { askForPassword, askPanel } from "./panels.js";
 import { ask, tell } from "./service.js";
-import { drawMachines, find, root } from "./viewer.js";
+import { drawMachines, find, offerTheShelf, root } from "./viewer.js";
 import { Art, released } from "./words.js";
 
 /** @typedef {import("../answers.js").ReleaseRun} ReleaseRun */
+/** @typedef {import("./latest.js").Current} Current */
 
 /**
  * Something Preview shows. A picture is what the tree says about it, of which
@@ -49,10 +51,24 @@ import { Art, released } from "./words.js";
  * How one kind of document is shown.
  * @typedef {object} Renderer
  * @property {string} room - The id of the part of the window it fills.
- * @property {(document_: PreviewDocument) => Promise<string>} show - Fills
- *   it, and answers with what to say under the window, or "".
+ * @property {(document_: PreviewDocument, current: Current) => Promise<string>} show -
+ *   Fills it, and answers with what to say under the window, or "". After
+ *   each wait it asks `current` first and leaves the window alone where a
+ *   later choice has been made since.
  * @property {() => void} clear - Empties it again.
  */
+
+/** What Preview was asked to show. Only the latest choice changes the window,
+ *  so a slow answer to an earlier one never draws over it, and closing the
+ *  window drops every answer still on its way. */
+const choices = latestOnly();
+
+/** The notes chosen last, as their release and whether they are every release
+ *  since the installed one; null where the last choice was a picture or the
+ *  window was closed. A change of language asks again for these rather than
+ *  for what is kept, which is what was last shown and may be older than what
+ *  is on its way. @type {{ version: string | null, since: boolean } | null} */
+let notesChosen = null;
 
 /** Where Preview keeps what it is showing, so a reload comes back to it.
  *
@@ -86,22 +102,26 @@ const RENDERERS = {
     /**
      * @param {PreviewDocument} document_ - What the tree says about a kept
      *   picture.
+     * @param {Current} current - Whether this is still the latest choice.
      * @returns {Promise<string>} What to say under it, or "".
      *
      * Fetched rather than pointed at, for the same reason Grab fetches its own:
      * a refusal is answered by asking for the password.
      */
-    async show(document_) {
+    async show(document_, current) {
       try {
         const answer = await fetch(
           "/api/picture?name=" + encodeURIComponent(document_.name),
           { cache: "no-store" });
+        if (!current()) return "";
         if (answer.status === 403) {
           askForPassword(t("ask.password.needed"));
           return "";
         }
         if (!answer.ok) return t("preview.empty");
-        drawPicture("preview-picture", await answer.blob(), document_.name);
+        const picture = await answer.blob();
+        if (!current()) return "";
+        drawPicture("preview-picture", picture, document_.name);
         return "";
       } catch {
         return t("preview.empty");
@@ -178,6 +198,9 @@ function drawTheReleases(document_) {
     const row = document.createElement("div");
     row.className = "option";
     row.textContent = entry.label;
+    /* So the keyboard stays on the entry it chose when the notes it opened
+       draw the list again. */
+    row.setAttribute("value", entry.label);
     row.toggleAttribute("chosen", entry.chosen);
     row.addEventListener("click", entry.open);
     return row;
@@ -185,13 +208,30 @@ function drawTheReleases(document_) {
 }
 
 /**
- * Shows one document in Preview.
+ * Shows one document in Preview, as the latest choice.
+ * @param {PreviewDocument} document_ - What it is: a picture, as the tree
+ *   says it, which is fetched here.
+ * @returns {Promise<void>} Once it is shown, or once a later choice has taken
+ *   its place.
+ */
+function showInPreview(document_) {
+  notesChosen = null;
+  return present(document_, choices.start());
+}
+
+/**
+ * Puts one document in the window, unless a later choice has been made.
  * @param {PreviewDocument} document_ - What it is.
+ * @param {Current} current - Whether its choice is still the latest. It is
+ *   when this is called, and the renderer and the note under the window ask
+ *   again after their waits.
  *
  * Every renderer is emptied and every room but one is taken away, so a window
- * that showed a picture and is given notes is not a window showing both.
+ * that showed a picture and is given notes is not a window showing both. The
+ * title, the room, what is kept for a reload and what is drawn all come from
+ * this one document.
  */
-async function showInPreview(document_) {
+async function present(document_, current) {
   const window_ = theWindow("preview");
   if (!window_) return;
   const renderer = RENDERERS[document_.kind];
@@ -199,12 +239,13 @@ async function showInPreview(document_) {
   emptyThePreview(document_.kind);
   window_.rename(document_.name);
   window_.open();
-  /* With the release where it is notes, so a reload or a change of language
-     comes back to the notes somebody chose rather than to the newest. */
+  /* With the release where it is notes, so a reload comes back to the notes
+     somebody chose rather than to the newest. */
   keepShowing({ kind: document_.kind, name: document_.name,
                 version: document_.version, since: document_.since });
 
-  byId("preview-note").textContent = await renderer.show(document_);
+  const note = await renderer.show(document_, current);
+  if (current()) byId("preview-note").textContent = note;
 }
 
 /**
@@ -305,14 +346,24 @@ function emptyThePreview(kind) {
  * In the language the interface speaks. A release carries its notes in each of
  * them, and the service answers with English where one is missing. The answer
  * names every release there is, which the list beside the notes offers.
+ *
+ * It is the latest choice from the moment it is asked, so an answer that comes
+ * after somebody chose something else, or closed the window, is dropped.
  */
 async function showTheReleaseNotes(version, since = false) {
+  const current = choices.start();
+  const chosen = { version: version ?? null, since };
+  notesChosen = chosen;
   /** @type {Record<string, string>} */
   const asked = { language: currentLanguage() };
   if (since) asked.since = "1";
   else if (version) asked.version = version;
   const answer = await ask("/api/update/notes", asked);
-  showInPreview({
+  if (!current()) return;
+  /* The release the answer is of, so asking again after a change of language
+     asks for this one even where the newest was asked for. */
+  notesChosen = { version: answer?.version ?? chosen.version, since: answer?.since ?? since };
+  present({
     kind: "notes",
     name: t("preview.notes.title", { version: answer?.version ?? "" }).trim(),
     notes: answer?.notes ?? "",
@@ -321,21 +372,23 @@ async function showTheReleaseNotes(version, since = false) {
     installed: answer?.installed ?? null,
     newer: answer?.newer ?? [],
     since: answer?.since ?? false,
-  });
+  }, current);
 }
 
 /**
- * Asks for the notes again where Preview is showing them.
+ * Asks for the notes again where they are the latest choice in an open
+ * Preview.
  *
  * For a change of language: the notes arrive in the language in force when
  * they are asked for, and a window holding them would go on in the old one
- * while everything around it spoke the new one.
+ * while everything around it spoke the new one. The notes asked again are the
+ * ones chosen last, which may still be on their way, rather than the ones
+ * still shown.
  */
 function showTheNotesAgain() {
   const window_ = theWindow("preview");
-  const showing = whatItWasShowing();
-  if (!window_ || window_.hidden || showing?.kind !== "notes") return;
-  showTheReleaseNotes(showing.version, showing.since);
+  if (!window_ || window_.hidden || !notesChosen) return;
+  showTheReleaseNotes(notesChosen.version, notesChosen.since);
 }
 
 /**
@@ -364,7 +417,9 @@ async function deleteThePicture(name) {
 }
 
 /**
- * Offers what can be done to a picture, where one was right clicked.
+ * Offers what can be done to a picture, where one was right clicked or the
+ * context menu key asked for it: delete it, and put it on the shelf, as
+ * carrying it there does.
  * @param {Element} thing - The icon under the pointer.
  * @param {number} x @param {number} y - Where the pointer was.
  * @returns {boolean} Whether this menu was the right one for what was clicked.
@@ -385,13 +440,17 @@ function openPictureMenu(thing, x, y) {
     menu.close();
     await deleteThePicture(entry.name);
   };
+  offerTheShelf(menuEntry(menu, "shelf"), menu, thing);
   menu.openAt(x, y);
   return true;
 }
 
-/** Wires Preview, which holds nothing of its own once it is closed. */
+/** Wires Preview, which holds nothing of its own once it is closed, and waits
+ *  for no answer either: one still on its way is dropped when it comes. */
 function wirePreview() {
   theWindow("preview")?.addEventListener("nx-close", () => {
+    choices.drop();
+    notesChosen = null;
     emptyThePreview();
     /* So a desk that comes back does not reopen a window onto a document
        somebody closed. */

@@ -1,7 +1,7 @@
 /* Everything this interface asks the service, and what it says back. */
 
 import { t } from "../strings.js";
-import { askForPassword } from "./panels.js";
+import { PASSWORD_REQUIRED, readingRefused, signInFor } from "./session.js";
 import { endOperation, refresh, setBusy } from "./status.js";
 
 /** @typedef {import("../answers.js").GetAnswers} GetAnswers */
@@ -45,12 +45,80 @@ const Saved = /** @type {const} */ ({
   Remove: "/api/machine/remove",
 });
 
+/** What can be asked about the software catalog. The first three change the
+ *  list of what can be and Lookup reads what an address says about one, all
+ *  from the Software module of Preferences. Download has the Pi download an
+ *  entry's CD image, from its Info window or the File Viewer. */
+const Software = /** @type {const} */ ({
+  Keep: "/api/software",
+  Remove: "/api/software/remove",
+  Restore: "/api/software/restore",
+  Lookup: "/api/software/lookup",
+  Download: "/api/software/download",
+});
+
 /** How long an operation may take before the page stops waiting for the
  *  answer. Longer than the longest change of machine, which is
  *  LONGEST_SECONDS in change.py: a machine that comes up blank and is put
  *  back. So the reason the service gives always arrives rather than being cut
  *  off by the browser. */
 const OPERATION_TIMEOUT_MS = 240000;
+
+/** The status lines the page reads a meaning into. Every other one is read
+ *  only for the reason in its body.
+ *
+ *  - `BadRequest`, 400: what was sent cannot be used, such as a password
+ *    outside the rule.
+ *  - `Forbidden`, 403: refused, and the reason in the body says why. Without
+ *    a reason, as the Python service refuses, it is the password that is
+ *    missing.
+ *  - `TooManyRequests`, 429: the password was got wrong too often lately. */
+const Status = /** @type {const} */ ({
+  BadRequest: 400,
+  Forbidden: 403,
+  TooManyRequests: 429,
+});
+
+/**
+ * The reason an answer's body names.
+ * @param {unknown} body - The body, parsed.
+ * @returns {string | null} The reason, such as `password.required`, or null
+ *   where the body names none, which is how the Python service refuses: with
+ *   an `error` and no reason.
+ */
+function reasonIn(body) {
+  return body && typeof body === "object" && "reason" in body
+    && typeof body.reason === "string" ? body.reason : null;
+}
+
+/**
+ * Reads the reason out of an answer to something sent.
+ * @param {Response} answer - What the service answered. Read from a copy, so
+ *   the caller can still read the answer itself.
+ * @returns {Promise<string | null>} The reason, or null where the body is not
+ *   JSON or names none.
+ */
+async function reasonOf(answer) {
+  try {
+    return reasonIn(await answer.clone().json());
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Whether something sent was refused because the password is missing.
+ * @param {Response} answer - What the service answered.
+ * @param {string | null} reason - The reason it names, as `reasonOf` read it.
+ * @returns {boolean} True for a 403 that names `password.required`, or that
+ *   names no reason at all, which is how the Python service refuses. False for
+ *   a 403 with another reason, such as `request.another-origin`, which a
+ *   password would not change, and for every other status.
+ */
+function isForWantOfThePassword(answer, reason) {
+  return answer.status === Status.Forbidden
+    && (reason === null || reason === PASSWORD_REQUIRED);
+}
 
 /**
  * Fetches one of the service's answers.
@@ -59,14 +127,20 @@ const OPERATION_TIMEOUT_MS = 240000;
  * @param {Record<string, string>} [query] - What to ask with, which goes onto
  *   the address.
  * @returns {Promise<GetAnswers[Route] | null>} The parsed answer, or null when
- *   the service cannot be reached, because a page that throws tells the reader
- *   less than one that says it has lost contact.
+ *   the service cannot be reached or refused, because a page that throws tells
+ *   the reader less than one that says it has lost contact.
+ *
+ * A refusal for want of a session is handed to `session.js`, which stops the
+ * polls and puts up the sign-in. Every other refusal is null like no contact.
  */
 async function ask(route, query) {
   const address = query ? `${route}?${new URLSearchParams(query)}` : route;
   try {
     const answer = await fetch(address, { cache: "no-store" });
-    return answer.ok ? await answer.json() : null;
+    const body = await answer.json();
+    if (answer.ok) return body;
+    if (reasonIn(body) === PASSWORD_REQUIRED) readingRefused();
+    return null;
   } catch {
     return null;
   }
@@ -105,6 +179,12 @@ async function send(route, body) {
  * @returns {Promise<PostAnswers[Route] | PasswordNotGiven | null>} What it
  *   answered, whatever the status, or what this says itself where nobody gave
  *   the password, or null on no contact.
+ *
+ * Only a 403 for want of the password asks for it: one that names
+ * `password.required`, or one that names no reason at all, which is how the
+ * Python service refuses. A 403 with another reason, such as
+ * `request.another-origin`, is a refusal a password would not change, so it
+ * is handed back to be said in words.
  */
 async function tell(route, body) {
   let answer = await send(route, body);
@@ -112,8 +192,8 @@ async function tell(route, body) {
 
   /* Refused for want of the password. Ask for it and do what was asked, rather
      than reporting a failure the reader would have to interpret. */
-  if (answer.status === 403) {
-    const accepted = await askForPassword(t("ask.password.needed"));
+  if (isForWantOfThePassword(answer, await reasonOf(answer))) {
+    const accepted = await signInFor(t("ask.password.needed"));
     if (!accepted) return { ok: false, reason: "password.not-given" };
     answer = await send(route, body);
     if (answer === null) return null;
@@ -143,6 +223,10 @@ export {
   Kiosk,
   Board,
   Saved,
+  Status,
+  reasonOf,
+  isForWantOfThePassword,
+  Software,
   ask,
   send,
   tell,

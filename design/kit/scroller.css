@@ -20,6 +20,11 @@ nx-scroller {
   display: grid;
   grid-template-columns: auto 1fr;
   grid-template-rows: 1fr auto;
+  /* The sunken edge's inner line, black along the top and the left, lies on
+     the first pixel inside the border (base.css), and the bar and the view
+     start after it, as every scroller of the File Viewer and of Edit's Open
+     panel does: dark gray, black, then what scrolls. */
+  padding: var(--edge-border) 0 0 var(--edge-border);
 }
 nx-scroller > .bar { grid-row: 1 / -1; grid-column: 1; }
 nx-scroller > .bar.across { grid-row: 2; grid-column: 2; }
@@ -29,13 +34,18 @@ nx-scroller > :not(.bar) { grid-row: 1; grid-column: 2; }
 nx-scroller[bars="across"] > .bar.across { grid-column: 1 / -1; }
 nx-scroller[bars="across"] > :not(.bar) { grid-column: 1 / -1; }
 
+/* A light gray line runs round the bar's face and between the trough and each
+   arrow, and the black line stands against the view, as every scroller of the
+   File Viewer and of Edit's Open panel has them. */
 nx-scroller .bar {
   width: var(--scroller);
   flex: 0 0 auto;
   display: flex;
   flex-direction: column;
-  border-right: 1px solid var(--black);
-  background: repeating-conic-gradient(var(--dark) 0 25%, var(--light) 0 50%) 0 0 / 2px 2px;
+  gap: var(--scroller-line);
+  padding: var(--scroller-line);
+  border-right: var(--frame-line) solid var(--black);
+  background: var(--light);
 }
 
 /* The same bar turned on its side: as tall as the other is wide, its line
@@ -46,23 +56,20 @@ nx-scroller .bar.across {
   height: var(--scroller);
   flex-direction: row;
   border-right: 0;
-  border-top: 1px solid var(--black);
+  border-top: var(--frame-line) solid var(--black);
 }
 
 /* The trough holds the knob and gives it the room it slides in. */
-nx-scroller .trough { flex: 1 1 auto; position: relative; min-height: 0; min-width: 0; }
+nx-scroller .trough { flex: 1 1 auto; position: relative; min-height: 0; min-width: 0; background: var(--trough); }
 
-/* As wide as the trough holds, which is as wide as an arrow button below it.
-   The two are the same raised part of one bar and a reader sees them together,
-   so a knob inset by a pixel reads as the trough leaking down both its sides
-   and as a knob that missed its own bar. Inset it was: measured at 19 against
-   the button's 21.5 on a desk at 125 per cent. */
+/* As wide as the trough holds, which is as wide as an arrow button below it:
+   the face's 16 px, as the original's knob and arrows are. */
 nx-scroller .knob {
   position: absolute;
   left: 0; right: 0;
   top: 0;
   background: var(--light);
-  border: 1px solid;
+  border: var(--edge-border) solid;
   border-image: var(--raised);
   cursor: default;
 }
@@ -71,12 +78,10 @@ nx-scroller .knob::after {
   content: "";
   position: absolute;
   top: 50%; left: 50%;
-  width: 5px; height: 5px;
-  margin: -3px 0 0 -3px;
-  border-radius: 50%;
-  border: 1px solid var(--dark);
-  border-bottom-color: var(--white);
-  border-right-color: var(--white);
+  width: var(--dimple-size);
+  height: var(--dimple-size);
+  margin: calc(var(--dimple-size) / -2) 0 0 calc(var(--dimple-size) / -2);
+  background: var(--dimple);
 }
 
 /* A knob in the bar along the foot slides the other way, so what is pinned is
@@ -89,35 +94,27 @@ nx-scroller .bar.across .knob {
 
 /* Both arrows sit at the far end of the bar, side by side, and they go away
    with the knob when there is nothing to scroll. */
-nx-scroller .arrows { flex: 0 0 auto; }
-nx-scroller .bar.across .arrows { display: flex; }
+nx-scroller .arrows { flex: 0 0 auto; display: flex; flex-direction: column; gap: var(--scroller-line); }
+nx-scroller .bar.across .arrows { flex-direction: row; }
 nx-scroller .step {
   width: 100%;
-  height: var(--scroller);
+  height: var(--scroller-face);
   display: grid;
   place-items: center;
   background: var(--light);
-  border: 1px solid;
+  border: var(--edge-border) solid;
   border-image: var(--raised);
   cursor: default;
 }
 nx-scroller .step:active { border-image: var(--sunken); }
-nx-scroller .step i {
-  width: 0; height: 0;
-  border-left: 5px solid transparent;
-  border-right: 5px solid transparent;
-}
-nx-scroller .step.up i { border-bottom: 6px solid var(--black); }
-nx-scroller .step.down i { border-top: 6px solid var(--black); }
+/* NeXTSTEP's own arrows, cut out of the grabs. */
+nx-scroller .step i { width: var(--arrow-size); height: var(--arrow-size); }
+nx-scroller .step.up i { background: var(--arrow-up); }
+nx-scroller .step.down i { background: var(--arrow-down); }
 
-nx-scroller .bar.across .step { width: var(--scroller); height: 100%; }
-nx-scroller .bar.across .step i {
-  border-left: 0; border-right: 0;
-  border-top: 5px solid transparent;
-  border-bottom: 5px solid transparent;
-}
-nx-scroller .step.left i { border-right: 6px solid var(--black); }
-nx-scroller .step.right i { border-left: 6px solid var(--black); }
+nx-scroller .bar.across .step { width: var(--scroller-face); height: 100%; }
+nx-scroller .step.left i { background: var(--arrow-left); }
+nx-scroller .step.right i { background: var(--arrow-right); }
 
 /* The view beside the bar scrolls; the bar draws the state, so the browser's
    own scrollbar stays out of the way. WebKit ignores scrollbar-width, which is

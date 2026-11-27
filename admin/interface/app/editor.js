@@ -1,6 +1,7 @@
 /* The Config Editor: the machine somebody is building, until they save it. */
 
 import { t, writeWords } from "../strings.js";
+import { Capability, offers, whenCapabilitiesChange } from "./capabilities.js";
 import { drawTheDimensionBoards, fillWithBanks, fillWithChoices, fillWithFittings, fillWithScale } from "./fittings.js";
 import { editOnWhatIsRunning } from "./machines.js";
 import { DSP_WORDS, KIND_NOTES, SOCKET_WORDS, bankNotes, noteFor, switchNote } from "./notes.js";
@@ -9,10 +10,11 @@ import { byId, explain, show, theWindow } from "./page.js";
 import { askPanelFor } from "./panels.js";
 import { Saved, ask, tell } from "./service.js";
 import { refresh } from "./status.js";
-import { Needs, allowed, hold } from "./system.js";
+import { Needs, allowed, hold, holdTheControls } from "./system.js";
 import { drawMachines } from "./viewer.js";
 import { EDITOR, chipsOf, cpuOf, fitted, machineArt, nameOf, say, screenOf } from "./words.js";
 
+/** @typedef {import("../answers.js").DimensionRomAnswer} DimensionRomAnswer */
 /** @typedef {import("../answers.js").MachineDescription} MachineDescription */
 /** @typedef {import("../answers.js").MachineEntry} MachineEntry */
 /** @typedef {import("../answers.js").Offers} Offers */
@@ -53,6 +55,12 @@ const FOLLOWS_THE_MACHINE = ["mhz", "dsp", "dsp_memory", "banks"];
  *  own group, so this decides only where somebody starts. */
 const DIMENSION_DEFAULT_MEMORY = 32;
 
+/** Where the bundled NeXTdimension ROM is read and restored. */
+const DIMENSION_ROM = "/api/dimension-rom";
+
+/** Where the service is asked what machine a draft settles as. */
+const SETTLED = "/api/machine/settled";
+
 /** What the editor shows one of at a time, and what each is called, in the order
  *  a machine is put together: what it is, what runs in it, what it remembers,
  *  what it draws with, and what is plugged into it. Every group in the markup
@@ -76,10 +84,12 @@ let showing = Object.keys(SUBJECTS)[0];
  *  @type {string | null} */
 let replacing = null;
 
-/** The last answer about the draft, so saving posts what was shown rather than
- *  asking again for something that may meanwhile read differently. Null while
- *  an answer is still on its way, which is what stops the button saving the
- *  machine that was in the window a moment ago.
+/** The answer to the newest question about the draft, which is what Save keeps,
+ *  so saving posts what was shown rather than asking again for something that
+ *  may meanwhile read differently. Null from the moment a question is asked
+ *  until its answer arrives, and after a question that got none, which is what
+ *  stops Save keeping the machine the controls have just moved away from.
+ *  Set only through `setTheAnswer`, which switches Save with it.
  *  @type {SettledAnswer | null} */
 let drafted = null;
 
@@ -87,6 +97,19 @@ let drafted = null;
  *  an answer that arrives after a newer question was asked is dropped rather
  *  than drawn over it. */
 let asking = 0;
+
+/** The last ROM metadata answer. Undefined until the first answer arrives, null
+ *  where the service could not provide one.
+ *  @type {DimensionRomAnswer | null | undefined} */
+let dimensionRom;
+
+/** Which ROM metadata request is current, so an answer for a machine that was
+ *  left cannot be drawn over the one now in the window. */
+let askingForRom = 0;
+
+/** Whether a restore is on its way, which keeps a second press from sending
+ *  another one. */
+let installingDimensionRom = false;
 
 /**
  * Opens the editor on a machine.
@@ -113,9 +136,11 @@ function editConfiguration(machine, asker) {
     replacing = null;
     drafting = whatTheDescriptionSays(machine);
   }
-  /* Nothing to save until the service has said what this is, so the button
-     cannot send the machine the window held before. */
-  drafted = null;
+
+  dimensionRom = undefined;
+  installingDimensionRom = false;
+  drawTheDimensionRom(undefined);
+  refreshTheDimensionRom();
 
   drawTheTitle();
   theWindow(EDITOR)?.open(asker);
@@ -173,7 +198,10 @@ async function drawTheDraft() {
   }
 
   const mine = ++asking;
-  const answer = await ask("/api/machine/settled", asked);
+  /* The answer before this one is about the machine the controls have just
+     moved away from, so Save has nothing to keep until this one arrives. */
+  setTheAnswer(null);
+  const answer = await ask(SETTLED, asked);
   /* A click while this was on its way asked a newer question, and that one's
      answer is the one the window belongs to. */
   if (mine !== asking) return;
@@ -182,13 +210,38 @@ async function drawTheDraft() {
     return;
   }
 
-  drafted = answer;
+  setTheAnswer(answer);
   /* What came back may differ from what was asked for, because Previous refuses
      some of it. The draft follows the answer, so the next question is asked
      about the machine that actually exists. */
   drafting = settledOf(answer);
 
   redrawTheEditor();
+}
+
+/**
+ * Makes an answer the one Save keeps, or leaves Save nothing to keep.
+ * @param {SettledAnswer | null} answer - The answer to the newest question
+ *   about the draft, or null while that question waits for its answer and
+ *   after it got none.
+ *
+ * The button and the menu entry are switched here in the same step, so they
+ * are grey for exactly as long as `isThereSomethingToSave` says no.
+ */
+function setTheAnswer(answer) {
+  drafted = answer;
+  holdTheControls();
+}
+
+/**
+ * Whether Save has a machine to keep.
+ * @returns {boolean} True once the newest question about the draft has its
+ *   answer, false while it waits and after it got none. `wireEditor` holds
+ *   the button and the menu entry to it, and `saveTheDraft` asks the same
+ *   question through `drafted` itself.
+ */
+function isThereSomethingToSave() {
+  return drafted !== null;
 }
 
 /**
@@ -228,6 +281,7 @@ function holding(control, settled) {
  *  Every word in it is this page's, so a change of language is redrawn from what
  *  is already here rather than by asking the service what it just said. */
 function redrawTheEditor() {
+  drawTheDimensionRom(dimensionRom);
   if (!drafted) return;
   drawTheMachineInTheEditor(drafted.machine);
   drawTheChoices(drafted.offers, settledOf(drafted));
@@ -439,16 +493,101 @@ function drawWhatSavingWillDo() {
     : t("editor.into-a-new-one"));
 }
 
+/** Asks what bundled ROM the service has, and whether its file is on the card.
+ *
+ *  A backend without the ROM (`Capability.DimensionRom`) is not asked, and the
+ *  group is drawn empty and away, so an answer still on its way from before is
+ *  dropped as well. */
+async function refreshTheDimensionRom() {
+  const mine = ++askingForRom;
+  if (!offers(Capability.DimensionRom)) {
+    drawTheDimensionRom(undefined);
+    return;
+  }
+  const answer = await ask(DIMENSION_ROM);
+  if (mine === askingForRom) drawTheDimensionRom(answer);
+}
+
+/**
+ * Draws the ROM file and what can be done with it.
+ * @param {DimensionRomAnswer | null | undefined} state - What the service said,
+ *   null where it did not answer, or undefined while the first answer is on
+ *   its way.
+ *
+ * Every fact and both addresses come from the service. Without an answer the
+ * fields are empty and the actions are gone, rather than filled from what this
+ * page expects the bundled ROM to be. The group is there only where the backend
+ * offers the ROM.
+ */
+function drawTheDimensionRom(state) {
+  dimensionRom = state;
+  byId("editor-dimension-rom-group").hidden = !offers(Capability.DimensionRom);
+  show("editor-dimension-rom-file", state?.file ?? "");
+  show("editor-dimension-rom-path", state?.path ?? "");
+  show("editor-dimension-rom-bytes", state ? String(state.bytes) : "");
+  show("editor-dimension-rom-sha256", state?.sha256 ?? "");
+  show("editor-dimension-rom-presence", state
+    ? t(state.present ? "editor.dimension-rom.present" : "editor.dimension-rom.absent")
+    : state === null ? t("info.no-contact") : "");
+  show("editor-dimension-rom-note", state === null ? t("note.no-service") : "");
+
+  const source = byId("editor-dimension-rom-source");
+  source.hidden = !state;
+  source.textContent = state?.source ?? "";
+  if (state) source.setAttribute("href", state.source_url);
+  else source.removeAttribute("href");
+
+  byId("editor-dimension-rom-install", HTMLButtonElement).hidden =
+    state?.present !== false;
+  byId("editor-dimension-rom-download", HTMLButtonElement).hidden =
+    state?.present !== true;
+  holdTheControls();
+}
+
+/** Restores the bundled ROM and draws the metadata the service returns. */
+async function installTheDimensionRom() {
+  if (installingDimensionRom || dimensionRom?.present !== false) return;
+  const mine = askingForRom;
+  installingDimensionRom = true;
+  holdTheControls();
+
+  const answer = await tell(DIMENSION_ROM);
+  if (mine !== askingForRom) return;
+  installingDimensionRom = false;
+
+  if (answer === null || !("present" in answer)) {
+    drawTheDimensionRom(dimensionRom);
+    show("editor-dimension-rom-note",
+         answer === null ? t("note.no-service") : say(answer));
+    return;
+  }
+  drawTheDimensionRom(answer);
+}
+
+/** Hands the ROM on the card to the browser to save. */
+function downloadTheDimensionRom() {
+  if (dimensionRom?.present !== true) return;
+  const link = document.createElement("a");
+  link.href = dimensionRom.download;
+  link.download = dimensionRom.file;
+  link.click();
+}
+
 /**
  * Saves what the editor is showing.
  *
  * A name is asked for once, when the configuration is a new one. Editing one of
  * your own writes it back under the name it already has, which is what there is
- * to do with it.
+ * to do with it. The note then says what the service made of it: that it was
+ * kept, why it was refused, or that the service could not be reached.
  */
 async function saveTheDraft() {
-  if (!drafted) return;
-  /* The menu entry calls this whether it is greyed or not. */
+  /** The answer Save was pressed on, which is what it keeps. Null where there
+   *  is none, which the button is held from, and which this refuses by itself
+   *  because the menu entry calls this whether it is greyed or not.
+   *  @type {SettledAnswer | null} */
+  const shown = drafted;
+  if (!shown) return;
   if (!allowed(Needs.Contact, "editor-note")) return;
 
   let name = replacing;
@@ -456,20 +595,29 @@ async function saveTheDraft() {
     name = await askPanelFor({
       name: t("ask.name.title"),
       text: [t("ask.rename.question")],
-      icon: machineArt(drafted.machine.enclosure),
+      icon: machineArt(shown.machine.enclosure),
       confirm: t("button.save"),
       dangerous: false,
     });
     if (name === null) return;
+    /* The window can still be used while the panel asks, and a press in it
+       asked about another machine, which is the one the window shows now. The
+       name was given to the one before, so nothing is kept. */
+    if (drafted !== shown) {
+      show("editor-note", t("editor.changed-while-naming"));
+      return;
+    }
   }
 
   const answer = await tell(Saved.Keep, {
     name,
-    configuration: drafted.configuration,
+    configuration: shown.configuration,
     replacing,
   });
-  show("editor-note", answer === null ? t("note.no-service") : say(answer));
-  if (!wasTaken(answer)) return;
+  if (!wasTaken(answer)) {
+    show("editor-note", answer === null ? t("note.no-service") : say(answer));
+    return;
+  }
 
   /* It is a configuration of its own from now on, so saving again writes over
      it rather than asking for another name, and the window carries its name. */
@@ -478,18 +626,34 @@ async function saveTheDraft() {
   drawWhatSavingWillDo();
   drawMachines();
   refresh();
+  /* Last, because drawWhatSavingWillDo() writes the same note, and the
+     service's sentence is what somebody who pressed Save reads there. */
+  show("editor-note", say(answer));
 }
 
 /** Wires the editor's button and its menu entry. Its tile in the dock is the
  *  dock's, and starts it the way the Apps folder does. */
 function wireEditor() {
   /* Keeping a configuration touches neither the machine nor the board, so it
-     needs the service and nothing more. */
-  hold("#editor-save", Needs.Contact);
-  hold('nx-menu-item[name="editor-save"]', Needs.Contact);
+     needs the service and an answer about what the window shows. */
+  hold("#editor-save", Needs.Contact, isThereSomethingToSave);
+  hold('nx-menu-item[name="editor-save"]', Needs.Contact, isThereSomethingToSave);
+  hold("#editor-dimension-rom-install", Needs.Contact,
+       () => dimensionRom?.present === false && !installingDimensionRom);
   byId("editor-save").addEventListener("click", saveTheDraft);
+  byId("editor-dimension-rom-install", HTMLButtonElement)
+    .addEventListener("click", installTheDimensionRom);
+  byId("editor-dimension-rom-download", HTMLButtonElement)
+    .addEventListener("click", downloadTheDimensionRom);
   document.querySelector('nx-menu-item[name="editor-save"]')
     ?.addEventListener("click", saveTheDraft);
+  /* The backend says whether it has the ROM after the page is wired, and an
+     editor that is open then asks for it or lets the group go. A closed one
+     asks again when it is opened. */
+  whenCapabilitiesChange(() => {
+    const window_ = theWindow(EDITOR);
+    if (window_ && !window_.hidden) refreshTheDimensionRom();
+  });
 }
 
 /**

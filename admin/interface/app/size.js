@@ -65,6 +65,9 @@ function drawSizes() {
   row.replaceChildren(...SIZES.map((scale) => {
     const choice = document.createElement("div");
     choice.className = "choice";
+    /* So the keyboard stays on the size it chose when the row is drawn again
+       around the new one. */
+    choice.setAttribute("value", String(scale));
     choice.toggleAttribute("chosen", scale === chosenSize());
 
     const sample = document.createElement("div");

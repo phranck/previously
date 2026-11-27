@@ -78,20 +78,30 @@ function dockTile(application) {
 }
 
 /**
- * Puts a tile in the dock for every docked application that has none yet.
+ * Puts a tile in the dock for every docked application that has none yet,
+ * and takes the tile of every one the tree no longer holds out of it.
  *
  * The tiles come from the tree, because that is where an application's
- * picture and name are. Until the tree has arrived there is nothing to draw,
- * and an application the tree no longer holds stays in the list without a
- * tile, the way a folder that is gone stays off the shelf.
+ * picture and name are. Until the tree has arrived there is nothing to draw.
+ * An application the tree no longer holds, such as the Terminal on a backend
+ * that stopped offering one, stays in the list without a tile, the way a
+ * folder that is gone stays off the shelf. The dock keeps its slot, so the
+ * tile comes back there once the tree holds the application again.
  */
 function drawTheDock() {
   const dock = byId("dock", NxDock);
   const paths = docked();
-  for (const application of applications()) {
+  const held = applications();
+  for (const application of held) {
     if (paths.includes(application.path) && !dock.holds(application.path)) {
       dock.take(dockTile(application));
     }
+  }
+  for (const tile of dock.tiles) {
+    const path = tile.getAttribute("value");
+    /* The Workspace tile stands for no application and stands for good. */
+    if (path === null) continue;
+    if (!held.some((application) => application.path === path)) dock.withdraw(tile);
   }
 }
 
@@ -120,6 +130,7 @@ function drawWhatIsRunning(arriving) {
     .sort((one, other) => started.indexOf(one.path) - started.indexOf(other.path))
     .map((application) => ({
       icon: application.icon, opens: application.opens, value: application.path,
+      label: t(application.label),
     }));
   byId("floor", NxFloor).show(standing, arriving);
 }

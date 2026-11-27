@@ -5,13 +5,14 @@
 
 import sys
 
+from . import terminal
 from .password import Password
 from .server import serve
 from .settings import Settings
 
 
 def main():
-    """Loads the settings and serves until stopped."""
+    """Starts the prefork helper, then loads nothing that starts a thread before it."""
     settings = Settings.load()
     password = Password(settings.password_file)
     if not password.claimed:
@@ -21,7 +22,8 @@ def main():
         print("no password is set; the first browser to arrive chooses one",
               file=sys.stderr)
     try:
-        serve(settings, password)
+        with terminal.Helper() as helper:
+            serve(settings, password, helper)
     except KeyboardInterrupt:
         return 0
     except OSError as error:

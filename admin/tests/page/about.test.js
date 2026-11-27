@@ -31,9 +31,14 @@ answering((route) => (route.startsWith("/api/files")
   ? Promise.resolve(json(TREE)) : never()));
 
 layThePage();
+const { heardCapabilities } = await import("../../interface/app/capabilities.js");
 const { drawMachines } = await import("../../interface/app/viewer.js");
 const { drawTheMenu, watchTheFrontWindow } = await import("../../interface/app/menu.js");
 const { t } = await import("../../interface/strings.js");
+
+/* A backend with a terminal, as the Python service is, so the Terminal is one
+   of the applications the menu knows. */
+heardCapabilities({ capabilities: { terminal: true, setup: ["install", "update", "remove", "fetch", "forget"] } });
 
 /**
  * Lays the page, lets the tree arrive, and wires the menu to it.

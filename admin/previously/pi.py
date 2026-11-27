@@ -54,6 +54,16 @@ TEMPERATURE_LIMIT_C = 80
 #: failure that looks like nothing at all.
 SOUND_CARDS = pathlib.Path("/proc/asound")
 
+#: The file in `SOUND_CARDS` that lists every card with its full name. The
+#: card's own `id` file holds only the short id.
+CARD_LIST = "cards"
+
+#: One card's first line in `CARD_LIST`: the number, the id in brackets padded
+#: with spaces, the driver, and after the first " - " the full name. A dash
+#: inside the driver's name (`vc4-hdmi`) has no spaces around it, so it is not
+#: the separator.
+CARD_LINE = re.compile(r"^\s*\d+\s+\[(?P<id>[^\]\s]+)\s*\]:\s.*?\s-\s(?P<name>\S.*?)\s*$")
+
 #: What the kernel says about memory. Named here so a test can point it
 #: somewhere else, the way it can with the sound cards above.
 MEMINFO = pathlib.Path("/proc/meminfo")
@@ -224,16 +234,45 @@ def _sound():
     except OSError:
         return None
 
+    full_names = _card_names()
     for directory in directories:
-        name = _first_line(directory / "id")
+        short_id = _first_line(directory / "id")
         state = _first_line(directory / "pcm0p/sub0/status")
-        if name is None:
+        if short_id is None:
             continue
-        cards.append({"card": name, "playing": state == "state: RUNNING"})
+        cards.append({
+            "card": full_names.get(short_id, short_id),
+            "playing": state == "state: RUNNING",
+        })
 
     if not cards:
         return None
     return next((card for card in cards if card["playing"]), cards[0])
+
+
+def _card_names():
+    """The full name of each sound card, by the short id the kernel gives it.
+
+    @returns dict from id to name, empty where `cards` cannot be read. A card
+      missing from it is shown by its id.
+
+    Each card's first line in `cards` reads ` 2 [mini           ]: USB-Audio -
+    NeXT SoundBox mini`, with the id in brackets and the driver before the
+    dash. The `id` file in the card's directory holds only that short id, and
+    on next5 it reads `vc4hdmi0` where the full name is `vc4-hdmi-0`. The
+    indented line under each card is its long name and is not matched.
+    """
+    try:
+        lines = (SOUND_CARDS / CARD_LIST).read_text().splitlines()
+    except OSError:
+        return {}
+
+    names = {}
+    for line in lines:
+        found = CARD_LINE.match(line)
+        if found:
+            names[found.group("id")] = found.group("name")
+    return names
 
 
 def _disk():

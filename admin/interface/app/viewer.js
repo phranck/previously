@@ -1,7 +1,9 @@
 /* The File Viewer: what Previously holds, and moving about in it. */
 
 import { NEAR_FLIGHT_MS, NxViewer, deskRect, fly, zoom } from "../nextstep.js";
-import { t } from "../strings.js";
+import { t, writeWords } from "../strings.js";
+import { offersWindow, whenCapabilitiesChange } from "./capabilities.js";
+import { coverNow } from "./covers.js";
 import { bootFromDisk, putTheCopyBack, useTheDisc } from "./disks.js";
 import { noticeTheApplications } from "./dock.js";
 import { readPath, readPaths, writeDown } from "./kept.js";
@@ -9,6 +11,7 @@ import { changeTo, editOnWhatIsRunning, notYet } from "./machines.js";
 import { byId, show, targetName, theWindow } from "./page.js";
 import { showInPreview } from "./preview.js";
 import { ask } from "./service.js";
+import { showSoftwareInfo, showTheDownloadInTheViewer } from "./software.js";
 import { lastStatus, refresh } from "./status.js";
 import { EDITOR, machineArt } from "./words.js";
 
@@ -18,11 +21,21 @@ import { EDITOR, machineArt } from "./words.js";
 /** @typedef {import("../answers.js").ApplicationEntry} ApplicationEntry */
 /** @typedef {import("../answers.js").MachineEntry} MachineEntry */
 /** @typedef {import("../nextstep.js").ViewerEntry} ViewerEntry */
+/** @typedef {import("../nextstep.js").NxMenu} NxMenu */
+/** @typedef {import("../nextstep.js").NxMenuItem} NxMenuItem */
 
-/** Everything this tool holds, as the service arranged it. Until it has
- *  answered, the root alone, named and drawn the way the service draws it.
+/** Everything this tool holds, as the service arranged it, without the
+ *  applications this backend does not offer (`withWhatIsOffered()`). Until it
+ *  has answered, the root alone, named and drawn the way the service draws
+ *  it. The dock, the menu and the shelf read it too, so an application that
+ *  is not offered is in none of them.
  *  @type {FilesAnswer} */
 let root = { name: "Previously", icon: "home", path: "/", kind: "folder", writable: true, entries: [] };
+
+/** What the service last sent, whole, so `root` can be drawn from it again
+ *  when what the backend offers changes. The bare root until it has answered.
+ *  @type {FilesAnswer} */
+let served = root;
 
 /** The way to the place being shown, outermost first.
  *  @type {TreeFolder[]} */
@@ -65,7 +78,8 @@ async function drawMachines() {
     return;
   }
 
-  root = answer;
+  served = answer;
+  root = withWhatIsOffered(served);
   catalogue = allMachines(root);
   /* The applications are in the tree, so what is running can only be drawn
      once it has arrived. */
@@ -75,6 +89,42 @@ async function drawMachines() {
      written down, which after a reload is the folder the page was left on. */
   standAt(chainTo(readPath(PLACE_KEY, root.path)));
   drawPlace();
+}
+
+/**
+ * The tree as the viewer shows it.
+ * @param {TreeFolder} folder - A folder as the service sent it.
+ * @returns {TreeFolder} A copy of it and of every folder inside, holding the
+ *   same entries but the applications whose window the backend does not offer
+ *   (`offersWindow()`), such as Terminal.app where there is no terminal.
+ *
+ * Both backends list every application. Which of them work is a capability
+ * of the backend, and the status says that apart from the tree.
+ */
+function withWhatIsOffered(folder) {
+  return {
+    ...folder,
+    entries: folder.entries
+      .filter((entry) => entry.kind !== "application" || offersWindow(entry.opens))
+      .map((entry) => (entry.kind === "folder" ? withWhatIsOffered(entry) : entry)),
+  };
+}
+
+/**
+ * Draws the tree again from what the service last sent, once what the backend
+ * offers has changed, and stays where the reader was.
+ */
+function drawWhatIsOffered() {
+  root = withWhatIsOffered(served);
+  noticeTheApplications();
+  standAt(chainTo(at[at.length - 1].path));
+  drawPlace();
+}
+
+/** Has the viewer, the dock and the menu follow what the backend offers.
+ *  Wired once. */
+function watchWhatIsOffered() {
+  whenCapabilitiesChange(drawWhatIsOffered);
 }
 
 /**
@@ -113,6 +163,9 @@ function drawPlace() {
   });
   markCurrent(lastStatus?.configuration?.catalogue,
               lastStatus?.file?.newer_than_the_machine);
+  /* The folder was drawn afresh, so the gauge of a running download goes
+     back under its entry. */
+  showTheDownloadInTheViewer();
 }
 
 /**
@@ -153,6 +206,10 @@ function entryFor(entry) {
     /* A folder and an application bring their own picture. A machine wears
        the one its boot ROM draws, and which that is follows from its case. */
     icon: entry.kind === "machine" ? machineArt(entry.enclosure) : entry.icon,
+    /* Software wears its cover where it has one, cut once and kept, and its
+       icon until then. */
+    picture: entry.kind === "software" && entry.package.picture
+      ? coverNow(entry.package.picture, drawPlace) ?? undefined : undefined,
     value: entry.path,
     folder: entry.kind === "folder",
     dockable: entry.kind === "application",
@@ -206,6 +263,9 @@ function open(path, asker) {
   if (entry.kind === "backup") return putTheCopyBack(entry);
   /* A disc goes into the machine, or comes out of it again. */
   if (entry.kind === "disc") return useTheDisc(entry);
+  /* Software opens its Info window, which says what it is and whether it is
+     on the card, and downloads it. */
+  if (entry.kind === "software") return showSoftwareInfo(entry, asker);
   /* Named rather than left as what everything else falls through to, because
      what else is in here has grown and falling through would have asked the
      machine to become whatever was double clicked. */
@@ -322,19 +382,45 @@ function folderAt(path) {
 }
 
 /**
- * Puts a machine on the viewer's shelf, or takes it off again.
- * @param {string} where - The machine's path in the tree.
- * @param {boolean} onto - True to put it there, false to take it off.
+ * Puts a thing on the viewer's shelf, or takes it off again.
+ * @param {string} where - Its path in the tree.
+ * @param {boolean} onto - True to put it there, false to take it off. Put
+ *   there again, a thing already on the shelf moves to its end.
  *
- * The shelf is for the two or three somebody actually switches between. It is
- * kept in this browser rather than on the Pi: which machines one person wants
- * to hand is not a property of the machine.
+ * The shelf is for the two or three things somebody actually goes back to. It
+ * is kept in this browser rather than on the Pi: which things one person wants
+ * to hand is not a property of the things.
  */
 function keepOnShelf(where, onto) {
   kept = kept.filter((entry) => entry !== where);
   if (onto) kept.push(where);
   writeDown(KEPT_KEY, kept);
   drawMachines();
+}
+
+/**
+ * Writes a context menu's entry for the shelf, and what choosing it does.
+ * @param {NxMenuItem} entry - The menu's `shelf` entry.
+ * @param {NxMenu} menu - The menu it stands in, which goes when the entry is
+ *   chosen.
+ * @param {Element} thing - What the menu is about: a thing on the viewer's
+ *   shelf, which the entry takes off it, or anywhere else in the viewer,
+ *   which the entry puts on it as a drop on the shelf does.
+ *
+ * One entry whichever way round it is, because it is one act, and its wording
+ * says which. The key goes with the wording, so a change of language finds
+ * what the entry is showing rather than what the markup started with.
+ */
+function offerTheShelf(entry, menu, thing) {
+  const where = thing.getAttribute("value") ?? "";
+  const onShelf = Boolean(thing.closest(".keep"));
+  const key = onShelf ? "menu.unkeep" : "menu.keep";
+  entry.dataset.t = key;
+  writeWords(entry, t(key));
+  entry.onclick = () => {
+    menu.close();
+    keepOnShelf(where, !onShelf);
+  };
 }
 
 /**
@@ -386,6 +472,8 @@ export {
   goTo,
   find,
   keepOnShelf,
+  offerTheShelf,
   markCurrent,
   wireOpening,
+  watchWhatIsOffered,
 };
