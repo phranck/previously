@@ -35,7 +35,7 @@ PARTS = HERE.parent / "admin" / "web" / "parts"
 PACKAGING = HERE.parent / "admin" / "packaging"
 
 #: Where the website keeps its files on main.
-WEBSITE = "https://raw.githubusercontent.com/phranck/previous.li/main/site/"
+WEBSITE = "https://git.layered.work/phranck/previous.li/raw/branch/main/site/"
 
 #: The website's mark, and the icon its tab carries. The icon is the mark drawn
 #: at 16, 32, 48 and 64 pixels, each size by site/logo.py on its own, so it is

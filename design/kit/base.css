@@ -24,28 +24,47 @@
      Auswahl              eine weisse Flaeche hinter Icon und Namen, 5 px Radius
    --------------------------------------------------------------------------- */
 
-/* --- Inconsolata, which is what the Terminal is set in -------------------- */
+/* --- the faces, which the admin ships ------------------------------------ */
 
-/* NeXT's Terminal was set in Ohlfs, which was only ever drawn as bitmaps.
-   Inconsolata is the outline face closest to it: at 16 px its cell is
-   Ohlfs's 8 by 16, its capitals are Ohlfs's 10 px, and its zero is slashed as
-   Ohlfs's is. It carries hinting, so it is drawn sharp at whatever size the
-   desk is drawn at. design/fonts.py says where the two files come from, and
-   the license is beside them in fonts/.
+/* Every face this interface sets text in is served from beside it, so the
+   interface looks the same in every browser on every machine. A face named
+   from the machine is a different face wherever the page is opened, and
+   where a machine has none, whatever stands in for it is different again.
+   design/fonts.py says where the files come from, and the licenses are
+   beside them in fonts/.
 
-   It has no italic, so a shell's italic is drawn by the browser.
+   TeX Gyre Heros is what the interface is set in. NeXT's interface face was
+   Helvetica, and GUST, who make TeX Gyre Heros, offer it as a replacement for
+   Helvetica. It comes in Regular and Bold, which is all the interface sets,
+   so an italic in a document is slanted by the browser.
 
-   Everything else in this stylesheet is set in the host's own type, because
-   NeXT's interface face is Helvetica and every machine has one. */
+   Inconsolata is what code and the Terminal are set in. NeXT's Terminal was
+   set in Ohlfs, which was only ever drawn as bitmaps. Inconsolata is the
+   outline face closest to it: at 16 px its cell is Ohlfs's 8 by 16, its
+   capitals are Ohlfs's 10 px, and its zero is slashed as Ohlfs's is. It
+   carries hinting, so it is drawn sharp at whatever size the desk is drawn
+   at. It has no italic, so a shell's italic is drawn by the browser. */
+@font-face {
+  font-family: "TeX Gyre Heros";
+  src: url("fonts/texgyreheros-regular.otf") format("opentype");
+  font-weight: normal;
+  font-style: normal;
+}
+@font-face {
+  font-family: "TeX Gyre Heros";
+  src: url("fonts/texgyreheros-bold.otf") format("opentype");
+  font-weight: bold;
+  font-style: normal;
+}
 @font-face {
   font-family: "Inconsolata";
-  src: url("fonts/Inconsolata-Regular.woff2") format("woff2");
+  src: url("fonts/Inconsolata-Regular.ttf") format("truetype");
   font-weight: normal;
   font-style: normal;
 }
 @font-face {
   font-family: "Inconsolata";
-  src: url("fonts/Inconsolata-Bold.woff2") format("woff2");
+  src: url("fonts/Inconsolata-Bold.ttf") format("truetype");
   font-weight: bold;
   font-style: normal;
 }
@@ -87,6 +106,11 @@
      on 29 September 2026, and the palest of pinks reads as a mark on a gray
      desk without reading as a warning. */
   --notice: #ffe8fb;
+  /* What a place carries while something dragged over it would land there.
+     A pale lime green, a shade stronger than the pink because it stands on a
+     white list rather than on the gray desk. phranck's choice on the mockup
+     of #750, 27 October 2026. */
+  --receiving: #e2f7c8;
 
   --icon: 48px;          /* what NeXTSTEP drew an icon at, and these are those */
   --tile: 128px;         /* the tile an icon and its name sit on, measured off
@@ -98,6 +122,7 @@
   --slot-h: 52px;
   --pane-pad: 8px;       /* between a window's frame and what is in it */
   --reading-gap: 5px;    /* between one reading and the next, anywhere */
+  --buttons-gap: 8px;    /* between the buttons of a row at a block's foot */
   --portrait: 112px;     /* the picture beside a panel's readings */
   --portrait-gap: 14px;  /* between that picture and those readings */
   --band-gap: 6px;       /* between two framed bands of the File Viewer, which
@@ -105,11 +130,14 @@
   --slot-top: 2px;       /* air above the icon, inside the mark */
   --name-air: 3px;       /* air above and below a name, inside the mark */
 
-  --font: Helvetica, "Helvetica Neue", Arial, sans-serif;
-  --mono: Menlo, "DejaVu Sans Mono", monospace;
-  /* The Terminal's face, and the size at which its cell is 8 px across and
-     16 px down, so a window of 80 columns by 24 rows holds 640 by 384 of
-     text. The desk draws it larger by zooming, as it does everything else.
+  /* The two faces above. What follows each is what a browser draws where its
+     file failed to load, never what the interface is meant to be set in. */
+  --font: "TeX Gyre Heros", Helvetica, Arial, sans-serif;
+  --mono: "Inconsolata", Menlo, "DejaVu Sans Mono", monospace;
+  /* The size the Terminal is set at in --mono, at which its cell is 8 px
+     across and 16 px down, so a window of 80 columns by 24 rows holds 640 by
+     384 of text. The desk draws it larger by zooming, as it does everything
+     else.
 
      The cell is not stated anywhere, because the face already carries it:
      the width is half an em, and the line is the --line the rest of the
@@ -117,7 +145,6 @@
      as 1ch and 1lh, so there is no second copy of them to fall out of step.
      design/fonts.py is where the 16 is settled, and it says why it has to be
      settled there. */
-  --terminal-font: "Inconsolata", var(--mono);
   --terminal-size: 16px;
   /* What the interface is set at. NeXTSTEP put the names under its icons at
      this size too, and the menu entries and the window titles with them:
@@ -134,6 +161,8 @@
   --line: 16px;
   /* The one thing it set smaller, whose capital is 7. */
   --status-size: 10px;
+  /* A panel's note under what it is about, a size between the two. */
+  --note-size: 11px;
   /* Its own line, because --line is measured for the interface's own type and
      reserves six pixels this one does not use. Whole and even, for the reason
      stated there. */
@@ -143,11 +172,134 @@
   --lamps-height: 22px;
 
   --row: 20px;           /* the menu raster, and the height of one entry */
-  --title-height: 21px;  /* 19 px of bar and 2 px of the shadow under it */
+  /* A row of a selection list or of a browser's column, measured off Edit's
+     Open panel and the File Viewer: 15 px, the first ink of its words 3 px in
+     from the list's edge, which TeX Gyre Heros's side bearing of 1 px reaches
+     from an inset of 2. */
+  --list-row: 15px;
+  --list-inset: 2px;
+  /* A browser, measured off Edit's Open panel: its columns 4 px apart, each
+     titled in a sunken title 20 px tall with its edge, 2 px above its list,
+     the scroller along the foot 2 px under the lists, and the arrow on a
+     folder 7 by 7, its right edge 5 px from the list's: a row's inset and 3
+     more. */
+  --browser-gap: 4px;
+  --browser-title: 20px;
+  --browser-title-gap: 2px;
+  --branch-size: 7px;
+  --branch-gap: 3px;
+  /* The black line round every window, panel, menu and pop-up list. */
+  --frame-line: 1px;
+  /* A title bar, measured off the running system: 19 rows of bar and 2 of
+     shadow under it. The bar sits one row of the window's gray inside the
+     frame on the top and both sides, holds what stands in it 2 px from its
+     sides, and keeps 3 px between the buttons and the title. */
+  --title-bar: 19px;
+  --title-shadow: 2px;
+  --title-height: calc(var(--title-bar) + var(--title-shadow));
+  --title-ledge: 1px;
+  --title-inset: 2px;
+  --title-gap: 3px;
+  /* Its colors, as one gradient so every row stays where it was measured. An
+     active bar is black, then a row of gray and a row of black. On an
+     inactive one that gray row would be the bar's own color and make the bar
+     look a row taller, so both shadow rows are black: the File Viewer's gray
+     bar ends after 19 rows with two black ones under it. */
+  --title-active: linear-gradient(to bottom, var(--black) 0 var(--title-bar),
+    var(--dark) var(--title-bar) calc(var(--title-bar) + 1px),
+    var(--black) calc(var(--title-bar) + 1px) var(--title-height));
+  --title-inactive: linear-gradient(to bottom, var(--dark) 0 var(--title-bar),
+    var(--black) var(--title-bar) var(--title-height));
+  /* A window button, the originals' 15 by 15, bevel and glyph in one bitmap. */
+  --window-button: 15px;
+  /* A menu, measured off the Workspace menu: never narrower than its 93 px,
+     each entry's words 4 px in from its left side and 7 px from its right,
+     which puts their ink 6 px from the frame's outer left edge and 8 px from
+     its outer right one, a shortcut's letter at 11 px, and a picture beside an
+     entry at 16 by 16, 6 px before its words. */
+  --menu-width-min: 93px;
+  --entry-inset-start: 4px;
+  --entry-inset-end: 7px;
+  --key-size: 11px;
+  --mark-size: 16px;
+  --mark-gap: 6px;
+  /* A menu entry's edges: a white line along its top, and a shadow along its
+     foot, dark gray with a frame line of black at the very bottom. */
+  --entry-highlight: 1px;
+  --entry-shadow: 2px;
+  /* How far a menu entry's or a button's line is lifted so its capitals, not
+     its line, stand in the middle of its face, as NeXTSTEP's do: 1 px, the
+     distance TeX Gyre Heros at the kit's size sets its capitals below its
+     line's middle. */
+  --cap-lift: 1px;
+  /* A button: its words 3 px from its edge above and below and 14 px either
+     side, lifted by --cap-lift, and moved 1 px right and down while it is
+     pressed. */
+  --button-pad-block: 3px;
+  --button-pad-inline: 14px;
+  --button-press: 1px;
+  /* A switch and a radio button, NeXTSTEP's 15 by 15 bitmaps, 7 px from the
+     words beside them. */
+  --two-state: 15px;
+  --two-state-gap: 7px;
+  /* The Return-key symbol, 7 px after a button's words and 1 px lower than
+     their line's middle, so its arrow meets the middle of their capitals. */
+  --return-gap: 7px;
+  --return-drop: 1px;
+  /* The ring round whatever the keyboard is at: a black line 1 px wide, 1 px
+     clear of it. */
+  --focus-ring: 1px;
+  --focus-gap: 1px;
+  /* A titled group: its parts 10 px under the middle of its name and 12 px in
+     from its groove, and the groove stopping 6 px short of the name. */
+  --group-air: 10px;
+  --group-pad: 12px;
+  --group-title-gap: 6px;
+  /* A choice cell: never narrower than 60, its words 4 px from its edge above
+     and below and 8 px either side. */
+  --choice-min: 60px;
+  --choice-pad-block: 4px;
+  --choice-pad-inline: 8px;
+  /* A text field: its words 3 px from its edge above and below and 5 px
+     either side. */
+  --field-pad-block: 3px;
+  --field-pad-inline: 5px;
+  /* A scroller's parts: the dimple on its knob, NeXTSTEP's 6 by 6, set a
+     pixel short of the knob's middle as the original is; an arrow, 9 by 9;
+     and the trough, which a slider shares, a checker of the dark and the
+     light gray two pixels on a side, which reads as a gray halfway between
+     them. */
+  --dimple-size: 6px;
+  --arrow-size: 9px;
+  --trough: repeating-conic-gradient(var(--dark) 0 25%, var(--light) 0 50%) 0 0 / 2px 2px;
+  /* The least a scroller's knob is, however much there is to scroll: below it
+     the knob is no longer a target. */
+  --smallest-knob: 16px;
+  /* A slider: its knob NeXTSTEP's own picture (`--slider-knob`), 19 wide, 8 px
+     from the unit beside it, and the ticks over it 2 px above the trough, each
+     a dark line 1 px wide and 3 long. */
+  --slider-knob-width: 19px;
+  /* Where a slider's checker starts inside its slot: 1 px along, so the top
+     left pixel is dark as in NeXTSTEP's sliders, where a scroller's trough
+     starts light. */
+  --slider-trough-phase: 1px;
+  --slider-gap: 8px;
+  /* The slider's trough, its edge included, and the line of the unit beside
+     it: 16 px, NeXTSTEP's 14 of checker and knob inside a one-pixel edge. */
+  --slider-height: 16px;
+  --tick-gap: 2px;
+  --tick-line: 1px;
+  --tick-length: 3px;
   --dock-width: 68px;    /* 64 of tile and the two-pixel bevel on each side */
   --resize-bar: 8px;     /* 1 shadow, 1 light, 6 face */
   --resize-end: 29px;    /* where the upright divider sits, from either end */
-  --scroller: 18px;      /* 16 of trough and the line on either side */
+  /* A scroller's bar, measured off the File Viewer and Edit's Open panel: a
+     face 16 px across that holds the trough, the knob and each arrow, a light
+     gray line round it and between its parts, and the black line against the
+     view, 19 px in all. */
+  --scroller: 19px;
+  --scroller-face: 16px;
+  --scroller-line: 1px;
 
   /* The floor every window shares. A window that needs more says so on itself,
      and the script reads it from there. */
@@ -212,13 +364,28 @@
      cuts out of two grabs of Preferences on the running system. */
   --switch: url("parts/switch.png");
   --switch-on: url("parts/switch-on.png");
+  --dimple: url("parts/dimple.png");
+  --arrow-up: url("parts/arrow-up.png");
+  --arrow-down: url("parts/arrow-down.png");
+  --arrow-left: url("parts/arrow-left.png");
+  --arrow-right: url("parts/arrow-right.png");
   --radio: url("parts/radio.png");
   --radio-on: url("parts/radio-on.png");
-  /* The three edges below, which ../../design/edges.py draws in the grays
+  /* A slider's knob, two raised halves with a groove between them, which
+     ../../design/controls.py cuts out of a grab of Preferences' Display
+     module. */
+  --slider-knob: url("parts/slider-knob.png");
+  /* The arrow a browser puts on a folder, on a plain row and on the chosen
+     one, which ../../design/controls.py cuts out of a grab of Edit's Open
+     panel. */
+  --branch: url("parts/branch.png");
+  --branch-chosen: url("parts/branch-chosen.png");
+  /* The four edges below, which ../../design/edges.py draws in the grays
      at the top of this block. */
   --edge-sunken: url("parts/edge-sunken.svg");
   --edge-raised: url("parts/edge-raised.svg");
   --edge-groove: url("parts/edge-groove.svg");
+  --edge-slot: url("parts/edge-slot.svg");
   --Check: url("parts/Check.png");
   --dock-marks: url("parts/dock-marks.png");
   --floppy: url("parts/floppy.png");
@@ -234,6 +401,7 @@
      NeXT's own figure of an attention panel in chapter 5 of the user
      interface documentation. */
   --return-key: url("parts/return-key.png");
+  --cdrom: url("parts/cdrom.png");
   --Installer: url("parts/Installer.png");
   --Updates: url("parts/Updates.png");
   --Localization: url("parts/Localization.png");
@@ -269,7 +437,12 @@ body {
      anyway. */
   -webkit-user-select: none;
   user-select: none;
-  -webkit-font-smoothing: none;
+  /* Smoothed at the pixel rather than at the subpixel, which is the look the
+     interface was chosen in, on 30 October 2026, over the same desk drawn
+     unsmoothed. Both properties act on macOS alone, where a browser would
+     otherwise use subpixel smoothing wherever it can. */
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 /* A custom element carries its own display, and that beats what the hidden
@@ -291,6 +464,14 @@ body {
   image-rendering: pixelated;
 }
 
+/* A picture of a thing's own, such as a cover, held whole inside the square an
+   icon takes. It is a photograph made smaller rather than a bitmap at its own
+   size, so it is smoothed. */
+.art.picture {
+  background-size: contain;
+  image-rendering: auto;
+}
+
 /* A rectangle on its way from one place to another, which is how the desk
    says that what was in there is now in here. An outline and nothing else:
    filled, it would be a black flash across half the window. */
@@ -298,13 +479,13 @@ body {
   position: fixed;
   z-index: 85;
   pointer-events: none;
-  border: 1px solid var(--black);
+  border: var(--frame-line) solid var(--black);
 }
 
-/* --- the three edges everything in this interface is built from ---------- */
+/* --- the four edges everything in this interface is built from ----------- */
 
 /* NeXTSTEP lit its surfaces from the top left, and every edge in the system is
-   one of these three. All are measured off the original.
+   one of these four. All are measured off the original.
 
    The first two say that a surface sits lower or higher than what surrounds
    it, and the count of lines differs by side: the lit side of a sunken surface
@@ -321,6 +502,10 @@ body {
    Groove: outer #555555 on top and left with #ffffff below and right, and
    inside that #ffffff on top and left with #555555 below and right.
 
+   The fourth is the slot a slider's knob runs in, one line on every side.
+   Slot: #000000 on top and left and at the top right and bottom left
+   corners, #ffffff below and right, and inside it the trough itself.
+
    Each edge is one picture, laid round the box as a border image two pixels
    wide over a border of one. The outer line lies on the border and the inner
    one on the first pixel of the padding, and the box takes the room a one
@@ -329,28 +514,32 @@ body {
    and draws a shadow from the unrounded edge, so at 125%, 150% and 175% those
    two come apart and the background shows between them. A border image draws
    both lines from the outer edge of the box. ../../design/edges.py draws the
-   three pictures and says which pixel is which gray.
+   four pictures and says which pixel is which gray.
 
    Each is a value rather than a rule alone, because a class cannot be put on
    a pseudo-element and some surfaces are drawn as one. Whatever draws an edge
    reads it from here, after its own `border`, which would otherwise reset it. */
 :root {
+  /* The border an edge picture is laid over: 1 px, the room a box gives its
+     edge, under the picture's outer line; the inner one lies on the padding. */
+  --edge-border: 1px;
   --sunken: var(--edge-sunken) 2 / 2px / 0 stretch;
   --raised: var(--edge-raised) 2 / 2px / 0 stretch;
   --groove: var(--edge-groove) 2 / 2px / 0 stretch;
+  --slot: var(--edge-slot) 2 / 2px / 0 stretch;
 }
 
 .sunken,
 nx-portrait,
 nx-scroller {
-  border: 1px solid;
+  border: var(--edge-border) solid;
   border-image: var(--sunken);
 }
 
 .raised,
 button,
 nx-tile {
-  border: 1px solid;
+  border: var(--edge-border) solid;
   border-image: var(--raised);
 }
 

@@ -25,6 +25,9 @@
  *   the travel off it so it does not trail behind the hand.
  * @attr fixed - Set where there is only one step, so the control reads as a
  *   statement rather than as a choice.
+ * @attr disabled - Set while the slider can't be used, as a switch's input
+ *   is: it takes neither the pointer nor the keys nor the focus, and no tick
+ *   stands out as the one in force.
  * @fires nx-slide - `{ value }` of the step landed on, whenever that changes.
  *
  * Its steps, its unit and its value are kept from whenever they are given and
@@ -37,6 +40,24 @@ class NxSlider extends HTMLElement {
 
   /** @type {string} What the figures are counted in, as last given. */
   words = "";
+
+  static observedAttributes = ["disabled"];
+
+  /** Keeps the focus and what assistive technology hears in step with
+   *  `disabled`, whenever it is set or taken away. */
+  attributeChangedCallback() {
+    this.followDisabled();
+  }
+
+  /** A slider that can't be used leaves the tab order and says so; one that
+   *  can comes back into it. */
+  followDisabled() {
+    if (!this.ready) return;
+    const disabled = this.hasAttribute("disabled");
+    this.tabIndex = disabled ? -1 : 0;
+    if (disabled) this.setAttribute("aria-disabled", "true");
+    else this.removeAttribute("aria-disabled");
+  }
 
   connectedCallback() {
     if (this.ready) return;
@@ -71,8 +92,8 @@ class NxSlider extends HTMLElement {
 
     this.append(this.unit, scale);
 
-    this.tabIndex = 0;
     this.setAttribute("role", "slider");
+    this.followDisabled();
     this.wire();
     this.drawTheTicks();
     this.draw();
@@ -115,11 +136,17 @@ class NxSlider extends HTMLElement {
       this.steps.map((step, at) => {
         const tick = document.createElement("span");
         tick.className = "tick";
-        tick.textContent = step.tick ?? "";
+        /* The figure is centered on the tick by a transform of its own, so the
+           tick and its line stand where a box does, on a whole pixel, rather
+           than half a pixel along and drawn blurred across two. */
+        const figure = document.createElement("span");
+        figure.className = "figure";
+        figure.textContent = step.tick ?? "";
+        tick.append(figure);
         /* Under the middle of the knob when it stands on this step, which is
            half a knob in plus that step's share of the room it travels. */
         tick.style.left =
-          `calc(var(--knob-width) / 2 + (100% - var(--knob-width)) * ${at / last})`;
+          `calc(var(--slider-knob-width) / 2 + (100% - var(--slider-knob-width)) * ${at / last})`;
         return tick;
       })));
   }
@@ -149,9 +176,11 @@ class NxSlider extends HTMLElement {
     /* In per cent of the room the knob has to travel, which is the trough less
        the knob itself. Stated that way rather than in pixels, so it is right
        before the trough has been laid out and stays right when it changes
-       width. */
+       width. Rounded to a whole pixel, because a transform is not put on
+       pixels the way a box is, and a knob standing half a pixel along is
+       drawn blurred across two. */
     this.knob.style.transform =
-      `translateX(calc((100cqw - var(--knob-width)) * ${at / last}))`;
+      `translateX(round(nearest, calc((100cqw - var(--slider-knob-width)) * ${at / last}), 1px))`;
     this.setAttribute("aria-valuenow", String(at));
     this.setAttribute("aria-valuetext", this.steps[at]?.label ?? "");
 
@@ -165,7 +194,7 @@ class NxSlider extends HTMLElement {
   /** Listens for the pointer on the trough and for the arrow keys. */
   wire() {
     this.trough.addEventListener("pointerdown", (event) => {
-      if (this.hasAttribute("fixed")) return;
+      if (this.hasAttribute("fixed") || this.hasAttribute("disabled")) return;
       this.setAttribute("dragging", "");
       this.trough.setPointerCapture(event.pointerId);
       this.reachFor(event);
@@ -181,7 +210,7 @@ class NxSlider extends HTMLElement {
 
     this.addEventListener("keydown", (event) => {
       const by = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[event.key];
-      if (by === undefined || this.hasAttribute("fixed")) return;
+      if (by === undefined || this.hasAttribute("fixed") || this.hasAttribute("disabled")) return;
       event.preventDefault();
       this.land((this.at ?? 0) + by);
     });

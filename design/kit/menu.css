@@ -6,16 +6,15 @@
 nx-menu {
   position: absolute;
   display: block;
-  /* As wide as its longest entry, and never narrower than the 148 the
-     original's own menu measures. NeXTSTEP's menus were the width of what
-     was in them: the Workspace's holds ten entries and Preferences' five,
-     and neither wraps. An entry that wraps writes its second line over the
-     next one, which is what a fixed width does the first time a wording
-     runs long. */
-  min-width: 148px;
+  /* As wide as its longest entry with NeXTSTEP's margins, and never narrower
+     than the Workspace menu (--menu-width-min). NeXTSTEP's menus are the
+     width of what is in them, so none wraps. An entry that wraps writes its
+     second line over the next one, which is what a fixed width does the first
+     time a wording runs long. */
+  min-width: var(--menu-width-min);
   width: max-content;
   z-index: 60;
-  border: 1px solid var(--black);
+  border: var(--frame-line) solid var(--black);
   background: var(--light);
 }
 
@@ -24,7 +23,7 @@ nx-menu-item {
   height: var(--row);
   display: flex;
   align-items: center;
-  padding: 0 6px;
+  padding: 0 var(--entry-inset-end) 0 var(--entry-inset-start);
 }
 
 nx-menu .title {
@@ -41,7 +40,7 @@ nx-menu .title {
   text-overflow: ellipsis;
   display: block;
   line-height: var(--row);
-  padding: 0 6px;
+  padding: 0 var(--entry-inset-end) 0 var(--entry-inset-start);
   /* And it has no say in how wide the menu is. A title is the name of a
      thing, which can be any length, while the entries are what the menu is
      for. Zero takes it out of the width the entries decide, and the minimum
@@ -58,10 +57,15 @@ nx-menu-item {
   /* One line each. An entry is one row tall, so a wrapped one writes over the
      entry below it. */
   white-space: nowrap;
-  border-top: 1px solid var(--white);
-  /* One pixel of black at the very bottom, one of gray above it. The later
-     shadow is painted under the earlier one, so black wins the last row. */
-  box-shadow: inset 0 -2px 0 var(--dark), inset 0 -1px 0 var(--black);
+  border-top: var(--entry-highlight) solid var(--white);
+  /* One pixel of black at the very bottom, one of gray above it. CSS paints
+     the first shadow listed on top, so the black one comes first. */
+  box-shadow: inset 0 calc(-1 * var(--frame-line)) 0 var(--black),
+              inset 0 calc(-1 * var(--entry-shadow)) 0 var(--dark);
+  /* The line is centered over the face rather than the whole entry, since the
+     shadow takes no room of its own, and lifted by --cap-lift, so
+     centering it shortens the box by twice that at its foot. */
+  padding-bottom: calc(var(--entry-shadow) + 2 * var(--cap-lift));
   cursor: default;
 }
 nx-menu-item:last-child,
@@ -76,6 +80,14 @@ nx-menu-item[last] { box-shadow: none; }
 nx-menu-item:hover { background: var(--white); }
 nx-menu-item:active { background: var(--black); color: var(--white); }
 
+/* The entry the keyboard is on takes the same white as the one under the
+   pointer, because both say where the hand is, and no ring: a ring round one
+   row of a column reads as a second kind of mark the menu does not have. In a
+   pop-up list the item the keyboard is on is lit instead, as the one under
+   the held mouse is, which popup.js does. */
+nx-menu-item:focus { outline: none; }
+nx-menu-item:focus-visible { background: var(--white); }
+
 /* An entry of a pop-up list, which popup.js builds out of these entries
    because NeXTSTEP drew its pop-up lists as menus. The mouse is already down
    there, so the entry under it is the one being pressed, and it is drawn the
@@ -88,6 +100,7 @@ nx-menu-item[lit] { background: var(--black); color: var(--white); }
    would happen. */
 nx-menu-item[disabled] { color: var(--dark); }
 nx-menu-item[disabled]:hover,
+nx-menu-item[disabled]:focus-visible,
 nx-menu-item[disabled]:active { background: none; color: var(--dark); }
 
 /* The place a picture goes, at the size NeXTSTEP put beside a line of menu
@@ -97,9 +110,9 @@ nx-menu-item[disabled]:active { background: none; color: var(--dark); }
 nx-menu-item .mark { display: none; }
 nx-menu[with-icons] nx-menu-item .mark {
   display: block;
-  width: 16px; height: 16px;
+  width: var(--mark-size); height: var(--mark-size);
   background-size: contain;
-  margin-right: 6px;
+  margin-right: var(--mark-gap);
   flex: 0 0 auto;
 }
 
@@ -113,5 +126,5 @@ nx-menu[context] .title { cursor: default; }
 
 /* Pushed to the right edge on its own, so an entry carrying a picture keeps
    the picture and its words together on the left. */
-nx-menu-item .key { font-size: 11px; margin-left: auto; }
+nx-menu-item .key { font-size: var(--key-size); margin-left: auto; }
 

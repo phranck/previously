@@ -156,3 +156,14 @@ nx-thing[chosen] { --mark: var(--white); }
 /* While a thing is being carried, the one it came from dims. */
 nx-thing[lifting] { opacity: var(--lifted); }
 
+/* The thing the keyboard is on wears the ring every control of this desk
+   wears for the keyboard, around its name, and never the browser's own. Not
+   the white of the chosen mark, which is what a menu entry the keyboard is on
+   wears: a shelf has a chosen thing as well, the arrows move the keyboard
+   without choosing, and the two have to be told apart. Around the name rather
+   than around the whole tile, because the name is what the white mark sits
+   behind and a ring as wide as the tile would take in the window's gray on
+   either side of a short one. */
+nx-thing:focus { outline: none; }
+nx-thing:focus-visible .name { outline: var(--focus-ring) solid var(--black); outline-offset: var(--focus-gap); }
+

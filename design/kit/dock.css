@@ -56,7 +56,8 @@ nx-tile {
      bevel the original gives a tile: the 68 of --dock-width is 64 of tile and
      that bevel on each side. The inner shadow of the one-pixel edge is left
      off, so the two pixels stay one color on each side. */
-  border-width: 2px;
+  --tile-bevel: 2px;
+  border-width: var(--tile-bevel);
   box-shadow: none;
   /* The face runs diagonally, not down. Measured at the four corners of a tile
      it reads #aaaaaa top left and #555555 bottom right, with the other two
@@ -74,6 +75,19 @@ nx-tile {
    says so before the hand lets go. */
 nx-tile[carried] { opacity: var(--lifted); }
 nx-tile[carried][leaving] { visibility: hidden; }
+
+/* The tile the keyboard is on wears the ring every control of this desk wears
+   for the keyboard, and never the browser's own. Inside the bevel rather than
+   around the tile, because the tiles of the dock touch one another and the
+   column stands against the edge of the screen, so a ring outside would be
+   drawn over the tiles beside it and cut off by the edge. A tile has no
+   chosen look to borrow instead: NeXTSTEP drew nothing on one but whether its
+   application runs. */
+nx-tile:focus { outline: none; }
+nx-tile:focus-visible {
+  outline: var(--focus-ring) solid var(--black);
+  outline-offset: calc(-1 * (var(--tile-bevel) + var(--focus-gap) + var(--focus-ring)));
+}
 
 /* A tile being carried, and an icon on its way to the floor. Above
    everything, because they pass over the windows, and deaf to the pointer,

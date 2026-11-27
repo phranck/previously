@@ -14,8 +14,8 @@ input.switch,
 input.radio {
   appearance: none;
   flex: 0 0 auto;
-  width: 15px;
-  height: 15px;
+  width: var(--two-state);
+  height: var(--two-state);
   margin: 0;
   border: 0;
   background: var(--light) no-repeat;
@@ -29,10 +29,7 @@ input.radio:checked { background-image: var(--radio-on); }
 
 /* Where the keyboard is, as a button shows it. */
 input.switch:focus-visible,
-input.radio:focus-visible {
-  outline: 1px solid var(--black);
-  outline-offset: 1px;
-}
+input.radio:focus-visible { outline: var(--focus-ring) solid var(--black); outline-offset: var(--focus-gap); }
 
 /* A button with its words beside it, in either order, and the words greyed
    with the button when it cannot be used: "Disabling greys the text and
@@ -40,7 +37,7 @@ input.radio:focus-visible {
 label.two-state {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: var(--two-state-gap);
   cursor: default;
 }
 label.two-state:has(input:disabled) { color: var(--dark); }

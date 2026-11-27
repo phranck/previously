@@ -5,7 +5,10 @@ directories and pull small files out of it.
 Only what the icon hunt needs: direct and single-indirect blocks, which covers
 anything up to a few megabytes."""
 
-import struct, sys, os, mmap
+import struct
+import sys
+import os
+import mmap
 
 SBOFF = 8192
 UFS_MAGIC = 0x011954
