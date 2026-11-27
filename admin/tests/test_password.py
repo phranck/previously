@@ -6,7 +6,9 @@ machine with no password refuses rather than waves things through, and that a
 source getting it wrong over and over is stopped.
 """
 
+import errno
 import os
+import pathlib
 import stat
 import threading
 
@@ -186,16 +188,27 @@ def test_an_empty_or_malformed_file_is_claimed_but_never_matches(tmp_path, conte
     assert secret.matches("anything at all") is False
 
 
-def test_an_unreadable_file_is_claimed_but_never_matches(tmp_path):
-    locked = tmp_path / "locked"
-    locked.mkdir()
-    os.chmod(locked, 0o000)
-    try:
-        secret = Password(locked / "password")
-        assert secret.claimed is True
-        assert secret.matches("anything at all") is False
-    finally:
-        os.chmod(locked, 0o700)
+def refused(method, path):
+    """@param method - The `pathlib.Path` method to stand in for.
+    @param path - The one path the system refuses.
+    @returns callable - `method`, raising PermissionError for `path` as a file
+      the service may not read does, and unchanged for every other path."""
+    def refuse(self, *args, **kwargs):
+        if self == path:
+            raise PermissionError(errno.EACCES, os.strerror(errno.EACCES), str(path))
+        return method(self, *args, **kwargs)
+    return refuse
+
+
+def test_an_unreadable_file_is_claimed_but_never_matches(secret, monkeypatch):
+    """The refusal is put in place rather than made with a mode, because a mode
+    refuses nothing to root, which the CI's container runs the tests as."""
+    secret.set("the first one")
+    for name in ("stat", "read_text"):
+        monkeypatch.setattr(pathlib.Path, name, refused(getattr(pathlib.Path, name), secret.path))
+
+    assert secret.claimed is True
+    assert secret.matches("the first one") is False
 
 
 class PausingFile:
