@@ -1,0 +1,18 @@
+# What `make check` needs beyond Python itself, each at the version it was
+# reviewed at. `make lock` resolves these and everything they need into
+# requirements-check.txt, with the hash of every file, and `make venv` installs
+# exactly that into `.venv`. Change a version here, then run `make lock` and
+# review what it writes.
+flake8==7.5.0
+pytest==9.2.0
+pytest-timeout==2.4.0
+# Runs the tests on every core at once (`make test`'s `-n`).
+pytest-xdist==3.8.0
+# For measuring/, which reads the pictures of a measured boot. The service
+# never imports it.
+pillow==13.0.0
+# For browser/, which `make browser` runs in Playwright's WebKit, headless.
+# Each version of Playwright drives a WebKit build of its own, and the layout
+# the tests measure is that build's. Without it every test there is skipped.
+# The service never imports it.
+playwright==1.65.2
