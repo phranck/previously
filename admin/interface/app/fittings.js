@@ -206,6 +206,13 @@ function fillWithFittings(id, offers, settled, fittings) {
  *
  * A bank the machine cannot reach accepts nothing but an empty bank, and it is
  * drawn flat, because a socket that is not there is not a socket to fill.
+ *
+ * To the keyboard and to assistive technology a socket is a button, named by
+ * its bank and what is seated in it and described by the sentence under the
+ * group, which says what a press does (the row's `choosing` in the markup).
+ * One that cannot move is `disabled`, so the keyboard passes it by. Each
+ * carries its bank as its `value`, so the keyboard stays on it when a press
+ * draws the banks again.
  */
 function fillWithBanks(id, offered, settled) {
   byId(id).replaceChildren(...offered.map((sizes, bank) => {
@@ -216,14 +223,23 @@ function fillWithBanks(id, offered, settled) {
 
     const name = document.createElement("span");
     name.className = "bank-name";
+    name.id = `${id}-${bank}-name`;
     name.textContent = t("editor.bank", { bank });
     row.append(name);
 
+    const module_ = document.createElement("div");
+    module_.className = "bank-module";
+    module_.id = `${id}-${bank}-module`;
+
     const socket = document.createElement("div");
     socket.className = "bank";
+    socket.setAttribute("value", String(bank));
+    socket.setAttribute("aria-labelledby", `${name.id} ${module_.id}`);
+    socket.setAttribute("aria-describedby", `${id}-note`);
     socket.toggleAttribute("absent", isAbsent(sizes));
     /* A bank offered one size and no empty one cannot move, which is the first
        bank of a color station: it takes an 8 MB module and nothing else. */
+    socket.toggleAttribute("disabled", sizes.length <= 1);
     if (sizes.length > 1) {
       socket.addEventListener("click", () => change({
         banks: bankMovedOn(settled, bank, sizes),
@@ -231,8 +247,6 @@ function fillWithBanks(id, offered, settled) {
       }));
     }
 
-    const module_ = document.createElement("div");
-    module_.className = "bank-module";
     module_.toggleAttribute("empty", !size);
     module_.textContent = size
       ? t("editor.megabytes", { mb: size })
@@ -287,13 +301,20 @@ function bankMovedOn(settled, bank, sizes) {
  * @param {Cell[]} cells - One for each choice, in the order they stand.
  *
  * The same raised cell the Preferences window offers a choice with, because
- * this interface gives anything that can be chosen one shape.
+ * this interface gives anything that can be chosen one shape. What the row is
+ * for, and so how the keyboard and assistive technology choose in it, is the
+ * row's `choosing` in the markup (`chooseAmong()` in the kit).
+ *
+ * Each cell carries its label as its `value`, so the keyboard stays on the
+ * cell it was on when the row is drawn again, which the Installer's does twice
+ * a second while it is open.
  */
 function fillWithChoices(id, cells) {
   byId(id).replaceChildren(...cells.map((cell) => {
     const choice = document.createElement("div");
     choice.className = "choice";
     choice.textContent = cell.label;
+    choice.setAttribute("value", cell.label);
     choice.toggleAttribute("chosen", cell.chosen);
     choice.addEventListener("click", cell.choose);
     return choice;

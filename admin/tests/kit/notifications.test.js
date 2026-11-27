@@ -30,6 +30,16 @@ test("a notification says its headline and its message beside its picture", () =
   assert.equal(shown.querySelector(".sign").style.backgroundImage, "var(--stop)");
 });
 
+test("a message keeps the line breaks it is given, each starting a line", () => {
+  const notifications = stack();
+
+  notifications.post("admin", { ...WORDS, message: "Opens it.\nAdmin code: 12345678" });
+  const message = notifications.querySelector("nx-notification .message");
+
+  assert.equal(message.textContent, "Opens it.\nAdmin code: 12345678");
+  assert.equal(getComputedStyle(message).whiteSpace, "pre-line");
+});
+
 test("posting the same name again rewrites it rather than adding one", () => {
   const notifications = stack();
 

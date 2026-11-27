@@ -5,22 +5,15 @@ invisible: a missing entry falls back to English, so the interface goes on
 working and one line of it is in the wrong language. Nothing on the screen says
 so. These tests are what says so.
 
-The catalogs are read as text rather than run, because this suite has no
-JavaScript in it and one entry per line is all that needs to be understood.
+They read the sources in `interface/lang/`, whatever shape the catalogs ship
+in, and `test_web.py` holds what ships to those sources.
 """
 
 import re
 
 import pytest
 
-from conftest import INTERFACE, page_source
-
-#: Where the catalogs live, English first because it is the one the others
-#: are measured against.
-LANGUAGES = ["en", "de", "fr", "it", "es", "sv"]
-
-#: One entry of a catalog: a quoted key, a colon, a quoted sentence.
-ENTRY = re.compile(r'^\s*"([^"]+)":\s*"(.*)",\s*$')
+from conftest import INTERFACE, LANGUAGES, catalogue, page_source
 
 #: What fills a place in a sentence, such as `{machine}`.
 PLACE = re.compile(r"\{(\w+)\}")
@@ -37,17 +30,6 @@ TOLD = re.compile(r'told\(\s*"([^"]+)"')
 #: Previous gives each type. The page keeps that table by hand, so it is read
 #: here rather than derived.
 KIND_NOTES = re.compile(r'^  (\d+): "(editor\.machine\.note\.[\w-]+)",$', re.M)
-
-
-def catalogue(language):
-    """@returns dict of every entry in one language."""
-    text = (INTERFACE / "lang" / f"{language}.js").read_text(encoding="utf-8")
-    found = {}
-    for line in text.splitlines():
-        match = ENTRY.match(line)
-        if match:
-            found[match.group(1)] = match.group(2)
-    return found
 
 
 @pytest.fixture(scope="module")
@@ -119,6 +101,7 @@ BUILT_FROM_A_VALUE = {
     "setup.asked": "job",
     "guest.still-shutting-down": "seconds",
     "machine.running": "lines",
+    "machine.set-for-next-start": "lines",
     "disk.booting": "lines",
     "disc.inserted": "lines",
     "disc.ejected": "lines",
@@ -387,3 +370,49 @@ def test_every_menu_letter_is_in_the_word_beside_it(language):
             assert shown in words, shown
             assert words[key].lower() in words[shown].lower(), (
                 key, words[key], words[shown])
+
+
+#: The strings that speak of downloading something, by key: a system, by
+#: the Installer, and Previous, by the Update.
+DOWNLOAD_KEYS = [
+    "button.fetch",
+    "ask.fetch.title",
+    "installer.doing.fetching",
+    "told.setup.asked.fetch",
+    "told.setup.cannot-fetch",
+    "ask.forget.again",
+    "ask.install.system",
+    "installer.emulator.what.update",
+]
+
+#: What each language says for a download.
+DOWNLOAD_WORD = {
+    "en": r"download",
+    "de": r"download|herunter",
+    "sv": r"ladda|laddar|laddas|nedladdning",
+    "fr": r"télécharg",
+    "it": r"scaric",
+    "es": r"descarg",
+}
+
+#: What the same job was called before it was called a download.
+FETCH_WORD = {
+    "en": r"fetch|\bbrings\b",
+    "de": r"(?<!herunter)(?<!herunterge)laden\b|\bbringt\b",
+    "sv": r"hämt",
+    "fr": r"\bapporte\b",
+    "it": r"\bporta\b",
+    "es": r"\btrae\b",
+}
+
+
+@pytest.mark.parametrize("language", sorted(DOWNLOAD_WORD))
+def test_a_download_is_called_a_download(language):
+    """Whatever the interface downloads, a system or Previous, it says
+    download in each language's words, as the software directory's button
+    does."""
+    words = catalogue(language)
+
+    for key in DOWNLOAD_KEYS:
+        assert re.search(DOWNLOAD_WORD[language], words[key], re.I), (key, words[key])
+        assert not re.search(FETCH_WORD[language], words[key], re.I), (key, words[key])

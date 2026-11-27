@@ -26,28 +26,47 @@
      Auswahl              eine weisse Flaeche hinter Icon und Namen, 5 px Radius
    --------------------------------------------------------------------------- */
 
-/* --- Inconsolata, which is what the Terminal is set in -------------------- */
+/* --- the faces, which the admin ships ------------------------------------ */
 
-/* NeXT's Terminal was set in Ohlfs, which was only ever drawn as bitmaps.
-   Inconsolata is the outline face closest to it: at 16 px its cell is
-   Ohlfs's 8 by 16, its capitals are Ohlfs's 10 px, and its zero is slashed as
-   Ohlfs's is. It carries hinting, so it is drawn sharp at whatever size the
-   desk is drawn at. design/fonts.py says where the two files come from, and
-   the license is beside them in fonts/.
+/* Every face this interface sets text in is served from beside it, so the
+   interface looks the same in every browser on every machine. A face named
+   from the machine is a different face wherever the page is opened, and
+   where a machine has none, whatever stands in for it is different again.
+   design/fonts.py says where the files come from, and the licenses are
+   beside them in fonts/.
 
-   It has no italic, so a shell's italic is drawn by the browser.
+   TeX Gyre Heros is what the interface is set in. NeXT's interface face was
+   Helvetica, and GUST, who make TeX Gyre Heros, offer it as a replacement for
+   Helvetica. It comes in Regular and Bold, which is all the interface sets,
+   so an italic in a document is slanted by the browser.
 
-   Everything else in this stylesheet is set in the host's own type, because
-   NeXT's interface face is Helvetica and every machine has one. */
+   Inconsolata is what code and the Terminal are set in. NeXT's Terminal was
+   set in Ohlfs, which was only ever drawn as bitmaps. Inconsolata is the
+   outline face closest to it: at 16 px its cell is Ohlfs's 8 by 16, its
+   capitals are Ohlfs's 10 px, and its zero is slashed as Ohlfs's is. It
+   carries hinting, so it is drawn sharp at whatever size the desk is drawn
+   at. It has no italic, so a shell's italic is drawn by the browser. */
+@font-face {
+  font-family: "TeX Gyre Heros";
+  src: url("fonts/texgyreheros-regular.otf") format("opentype");
+  font-weight: normal;
+  font-style: normal;
+}
+@font-face {
+  font-family: "TeX Gyre Heros";
+  src: url("fonts/texgyreheros-bold.otf") format("opentype");
+  font-weight: bold;
+  font-style: normal;
+}
 @font-face {
   font-family: "Inconsolata";
-  src: url("fonts/Inconsolata-Regular.woff2") format("woff2");
+  src: url("fonts/Inconsolata-Regular.ttf") format("truetype");
   font-weight: normal;
   font-style: normal;
 }
 @font-face {
   font-family: "Inconsolata";
-  src: url("fonts/Inconsolata-Bold.woff2") format("woff2");
+  src: url("fonts/Inconsolata-Bold.ttf") format("truetype");
   font-weight: bold;
   font-style: normal;
 }
@@ -89,6 +108,11 @@
      on 29 September 2026, and the palest of pinks reads as a mark on a gray
      desk without reading as a warning. */
   --notice: #ffe8fb;
+  /* What a place carries while something dragged over it would land there.
+     A pale lime green, a shade stronger than the pink because it stands on a
+     white list rather than on the gray desk. phranck's choice on the mockup
+     of #750, 27 October 2026. */
+  --receiving: #e2f7c8;
 
   --icon: 48px;          /* what NeXTSTEP drew an icon at, and these are those */
   --tile: 128px;         /* the tile an icon and its name sit on, measured off
@@ -100,6 +124,7 @@
   --slot-h: 52px;
   --pane-pad: 8px;       /* between a window's frame and what is in it */
   --reading-gap: 5px;    /* between one reading and the next, anywhere */
+  --buttons-gap: 8px;    /* between the buttons of a row at a block's foot */
   --portrait: 112px;     /* the picture beside a panel's readings */
   --portrait-gap: 14px;  /* between that picture and those readings */
   --band-gap: 6px;       /* between two framed bands of the File Viewer, which
@@ -107,11 +132,14 @@
   --slot-top: 2px;       /* air above the icon, inside the mark */
   --name-air: 3px;       /* air above and below a name, inside the mark */
 
-  --font: Helvetica, "Helvetica Neue", Arial, sans-serif;
-  --mono: Menlo, "DejaVu Sans Mono", monospace;
-  /* The Terminal's face, and the size at which its cell is 8 px across and
-     16 px down, so a window of 80 columns by 24 rows holds 640 by 384 of
-     text. The desk draws it larger by zooming, as it does everything else.
+  /* The two faces above. What follows each is what a browser draws where its
+     file failed to load, never what the interface is meant to be set in. */
+  --font: "TeX Gyre Heros", Helvetica, Arial, sans-serif;
+  --mono: "Inconsolata", Menlo, "DejaVu Sans Mono", monospace;
+  /* The size the Terminal is set at in --mono, at which its cell is 8 px
+     across and 16 px down, so a window of 80 columns by 24 rows holds 640 by
+     384 of text. The desk draws it larger by zooming, as it does everything
+     else.
 
      The cell is not stated anywhere, because the face already carries it:
      the width is half an em, and the line is the --line the rest of the
@@ -119,7 +147,6 @@
      as 1ch and 1lh, so there is no second copy of them to fall out of step.
      design/fonts.py is where the 16 is settled, and it says why it has to be
      settled there. */
-  --terminal-font: "Inconsolata", var(--mono);
   --terminal-size: 16px;
   /* What the interface is set at. NeXTSTEP put the names under its icons at
      this size too, and the menu entries and the window titles with them:
@@ -136,6 +163,8 @@
   --line: 16px;
   /* The one thing it set smaller, whose capital is 7. */
   --status-size: 10px;
+  /* A panel's note under what it is about, a size between the two. */
+  --note-size: 11px;
   /* Its own line, because --line is measured for the interface's own type and
      reserves six pixels this one does not use. Whole and even, for the reason
      stated there. */
@@ -145,11 +174,134 @@
   --lamps-height: 22px;
 
   --row: 20px;           /* the menu raster, and the height of one entry */
-  --title-height: 21px;  /* 19 px of bar and 2 px of the shadow under it */
+  /* A row of a selection list or of a browser's column, measured off Edit's
+     Open panel and the File Viewer: 15 px, the first ink of its words 3 px in
+     from the list's edge, which TeX Gyre Heros's side bearing of 1 px reaches
+     from an inset of 2. */
+  --list-row: 15px;
+  --list-inset: 2px;
+  /* A browser, measured off Edit's Open panel: its columns 4 px apart, each
+     titled in a sunken title 20 px tall with its edge, 2 px above its list,
+     the scroller along the foot 2 px under the lists, and the arrow on a
+     folder 7 by 7, its right edge 5 px from the list's: a row's inset and 3
+     more. */
+  --browser-gap: 4px;
+  --browser-title: 20px;
+  --browser-title-gap: 2px;
+  --branch-size: 7px;
+  --branch-gap: 3px;
+  /* The black line round every window, panel, menu and pop-up list. */
+  --frame-line: 1px;
+  /* A title bar, measured off the running system: 19 rows of bar and 2 of
+     shadow under it. The bar sits one row of the window's gray inside the
+     frame on the top and both sides, holds what stands in it 2 px from its
+     sides, and keeps 3 px between the buttons and the title. */
+  --title-bar: 19px;
+  --title-shadow: 2px;
+  --title-height: calc(var(--title-bar) + var(--title-shadow));
+  --title-ledge: 1px;
+  --title-inset: 2px;
+  --title-gap: 3px;
+  /* Its colors, as one gradient so every row stays where it was measured. An
+     active bar is black, then a row of gray and a row of black. On an
+     inactive one that gray row would be the bar's own color and make the bar
+     look a row taller, so both shadow rows are black: the File Viewer's gray
+     bar ends after 19 rows with two black ones under it. */
+  --title-active: linear-gradient(to bottom, var(--black) 0 var(--title-bar),
+    var(--dark) var(--title-bar) calc(var(--title-bar) + 1px),
+    var(--black) calc(var(--title-bar) + 1px) var(--title-height));
+  --title-inactive: linear-gradient(to bottom, var(--dark) 0 var(--title-bar),
+    var(--black) var(--title-bar) var(--title-height));
+  /* A window button, the originals' 15 by 15, bevel and glyph in one bitmap. */
+  --window-button: 15px;
+  /* A menu, measured off the Workspace menu: never narrower than its 93 px,
+     each entry's words 4 px in from its left side and 7 px from its right,
+     which puts their ink 6 px from the frame's outer left edge and 8 px from
+     its outer right one, a shortcut's letter at 11 px, and a picture beside an
+     entry at 16 by 16, 6 px before its words. */
+  --menu-width-min: 93px;
+  --entry-inset-start: 4px;
+  --entry-inset-end: 7px;
+  --key-size: 11px;
+  --mark-size: 16px;
+  --mark-gap: 6px;
+  /* A menu entry's edges: a white line along its top, and a shadow along its
+     foot, dark gray with a frame line of black at the very bottom. */
+  --entry-highlight: 1px;
+  --entry-shadow: 2px;
+  /* How far a menu entry's or a button's line is lifted so its capitals, not
+     its line, stand in the middle of its face, as NeXTSTEP's do: 1 px, the
+     distance TeX Gyre Heros at the kit's size sets its capitals below its
+     line's middle. */
+  --cap-lift: 1px;
+  /* A button: its words 3 px from its edge above and below and 14 px either
+     side, lifted by --cap-lift, and moved 1 px right and down while it is
+     pressed. */
+  --button-pad-block: 3px;
+  --button-pad-inline: 14px;
+  --button-press: 1px;
+  /* A switch and a radio button, NeXTSTEP's 15 by 15 bitmaps, 7 px from the
+     words beside them. */
+  --two-state: 15px;
+  --two-state-gap: 7px;
+  /* The Return-key symbol, 7 px after a button's words and 1 px lower than
+     their line's middle, so its arrow meets the middle of their capitals. */
+  --return-gap: 7px;
+  --return-drop: 1px;
+  /* The ring round whatever the keyboard is at: a black line 1 px wide, 1 px
+     clear of it. */
+  --focus-ring: 1px;
+  --focus-gap: 1px;
+  /* A titled group: its parts 10 px under the middle of its name and 12 px in
+     from its groove, and the groove stopping 6 px short of the name. */
+  --group-air: 10px;
+  --group-pad: 12px;
+  --group-title-gap: 6px;
+  /* A choice cell: never narrower than 60, its words 4 px from its edge above
+     and below and 8 px either side. */
+  --choice-min: 60px;
+  --choice-pad-block: 4px;
+  --choice-pad-inline: 8px;
+  /* A text field: its words 3 px from its edge above and below and 5 px
+     either side. */
+  --field-pad-block: 3px;
+  --field-pad-inline: 5px;
+  /* A scroller's parts: the dimple on its knob, NeXTSTEP's 6 by 6, set a
+     pixel short of the knob's middle as the original is; an arrow, 9 by 9;
+     and the trough, which a slider shares, a checker of the dark and the
+     light gray two pixels on a side, which reads as a gray halfway between
+     them. */
+  --dimple-size: 6px;
+  --arrow-size: 9px;
+  --trough: repeating-conic-gradient(var(--dark) 0 25%, var(--light) 0 50%) 0 0 / 2px 2px;
+  /* The least a scroller's knob is, however much there is to scroll: below it
+     the knob is no longer a target. */
+  --smallest-knob: 16px;
+  /* A slider: its knob NeXTSTEP's own picture (`--slider-knob`), 19 wide, 8 px
+     from the unit beside it, and the ticks over it 2 px above the trough, each
+     a dark line 1 px wide and 3 long. */
+  --slider-knob-width: 19px;
+  /* Where a slider's checker starts inside its slot: 1 px along, so the top
+     left pixel is dark as in NeXTSTEP's sliders, where a scroller's trough
+     starts light. */
+  --slider-trough-phase: 1px;
+  --slider-gap: 8px;
+  /* The slider's trough, its edge included, and the line of the unit beside
+     it: 16 px, NeXTSTEP's 14 of checker and knob inside a one-pixel edge. */
+  --slider-height: 16px;
+  --tick-gap: 2px;
+  --tick-line: 1px;
+  --tick-length: 3px;
   --dock-width: 68px;    /* 64 of tile and the two-pixel bevel on each side */
   --resize-bar: 8px;     /* 1 shadow, 1 light, 6 face */
   --resize-end: 29px;    /* where the upright divider sits, from either end */
-  --scroller: 18px;      /* 16 of trough and the line on either side */
+  /* A scroller's bar, measured off the File Viewer and Edit's Open panel: a
+     face 16 px across that holds the trough, the knob and each arrow, a light
+     gray line round it and between its parts, and the black line against the
+     view, 19 px in all. */
+  --scroller: 19px;
+  --scroller-face: 16px;
+  --scroller-line: 1px;
 
   /* The floor every window shares. A window that needs more says so on itself,
      and the script reads it from there. */
@@ -214,13 +366,28 @@
      cuts out of two grabs of Preferences on the running system. */
   --switch: url("parts/switch.png");
   --switch-on: url("parts/switch-on.png");
+  --dimple: url("parts/dimple.png");
+  --arrow-up: url("parts/arrow-up.png");
+  --arrow-down: url("parts/arrow-down.png");
+  --arrow-left: url("parts/arrow-left.png");
+  --arrow-right: url("parts/arrow-right.png");
   --radio: url("parts/radio.png");
   --radio-on: url("parts/radio-on.png");
-  /* The three edges below, which ../../design/edges.py draws in the grays
+  /* A slider's knob, two raised halves with a groove between them, which
+     ../../design/controls.py cuts out of a grab of Preferences' Display
+     module. */
+  --slider-knob: url("parts/slider-knob.png");
+  /* The arrow a browser puts on a folder, on a plain row and on the chosen
+     one, which ../../design/controls.py cuts out of a grab of Edit's Open
+     panel. */
+  --branch: url("parts/branch.png");
+  --branch-chosen: url("parts/branch-chosen.png");
+  /* The four edges below, which ../../design/edges.py draws in the grays
      at the top of this block. */
   --edge-sunken: url("parts/edge-sunken.svg");
   --edge-raised: url("parts/edge-raised.svg");
   --edge-groove: url("parts/edge-groove.svg");
+  --edge-slot: url("parts/edge-slot.svg");
   --Check: url("parts/Check.png");
   --dock-marks: url("parts/dock-marks.png");
   --floppy: url("parts/floppy.png");
@@ -236,6 +403,7 @@
      NeXT's own figure of an attention panel in chapter 5 of the user
      interface documentation. */
   --return-key: url("parts/return-key.png");
+  --cdrom: url("parts/cdrom.png");
   --Installer: url("parts/Installer.png");
   --Updates: url("parts/Updates.png");
   --Localization: url("parts/Localization.png");
@@ -271,7 +439,12 @@ body {
      anyway. */
   -webkit-user-select: none;
   user-select: none;
-  -webkit-font-smoothing: none;
+  /* Smoothed at the pixel rather than at the subpixel, which is the look the
+     interface was chosen in, on 30 October 2026, over the same desk drawn
+     unsmoothed. Both properties act on macOS alone, where a browser would
+     otherwise use subpixel smoothing wherever it can. */
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 /* A custom element carries its own display, and that beats what the hidden
@@ -293,6 +466,14 @@ body {
   image-rendering: pixelated;
 }
 
+/* A picture of a thing's own, such as a cover, held whole inside the square an
+   icon takes. It is a photograph made smaller rather than a bitmap at its own
+   size, so it is smoothed. */
+.art.picture {
+  background-size: contain;
+  image-rendering: auto;
+}
+
 /* A rectangle on its way from one place to another, which is how the desk
    says that what was in there is now in here. An outline and nothing else:
    filled, it would be a black flash across half the window. */
@@ -300,13 +481,13 @@ body {
   position: fixed;
   z-index: 85;
   pointer-events: none;
-  border: 1px solid var(--black);
+  border: var(--frame-line) solid var(--black);
 }
 
-/* --- the three edges everything in this interface is built from ---------- */
+/* --- the four edges everything in this interface is built from ----------- */
 
 /* NeXTSTEP lit its surfaces from the top left, and every edge in the system is
-   one of these three. All are measured off the original.
+   one of these four. All are measured off the original.
 
    The first two say that a surface sits lower or higher than what surrounds
    it, and the count of lines differs by side: the lit side of a sunken surface
@@ -323,6 +504,10 @@ body {
    Groove: outer #555555 on top and left with #ffffff below and right, and
    inside that #ffffff on top and left with #555555 below and right.
 
+   The fourth is the slot a slider's knob runs in, one line on every side.
+   Slot: #000000 on top and left and at the top right and bottom left
+   corners, #ffffff below and right, and inside it the trough itself.
+
    Each edge is one picture, laid round the box as a border image two pixels
    wide over a border of one. The outer line lies on the border and the inner
    one on the first pixel of the padding, and the box takes the room a one
@@ -331,28 +516,32 @@ body {
    and draws a shadow from the unrounded edge, so at 125%, 150% and 175% those
    two come apart and the background shows between them. A border image draws
    both lines from the outer edge of the box. ../../design/edges.py draws the
-   three pictures and says which pixel is which gray.
+   four pictures and says which pixel is which gray.
 
    Each is a value rather than a rule alone, because a class cannot be put on
    a pseudo-element and some surfaces are drawn as one. Whatever draws an edge
    reads it from here, after its own `border`, which would otherwise reset it. */
 :root {
+  /* The border an edge picture is laid over: 1 px, the room a box gives its
+     edge, under the picture's outer line; the inner one lies on the padding. */
+  --edge-border: 1px;
   --sunken: var(--edge-sunken) 2 / 2px / 0 stretch;
   --raised: var(--edge-raised) 2 / 2px / 0 stretch;
   --groove: var(--edge-groove) 2 / 2px / 0 stretch;
+  --slot: var(--edge-slot) 2 / 2px / 0 stretch;
 }
 
 .sunken,
 nx-portrait,
 nx-scroller {
-  border: 1px solid;
+  border: var(--edge-border) solid;
   border-image: var(--sunken);
 }
 
 .raised,
 button,
 nx-tile {
-  border: 1px solid;
+  border: var(--edge-border) solid;
   border-image: var(--raised);
 }
 
@@ -360,7 +549,7 @@ nx-tile {
 
 nx-window {
   position: absolute;
-  border: 1px solid var(--black);
+  border: var(--frame-line) solid var(--black);
   background: var(--light);
   display: flex;
   flex-direction: column;
@@ -368,43 +557,68 @@ nx-window {
   min-height: var(--win-min-h);
 }
 
-/* The bar is 19 px tall and sits on a one-pixel gray ledge, with two pixels of
-   shadow beneath it. Drawing all three as one gradient keeps the three numbers
-   in one place instead of spread over a border, a margin and a pseudo-element. */
+/* The bar sits on the window's gray ledge with its shadow beneath it, all of
+   it measured in base.css's --title tokens, which the question and the
+   notification take as well. */
 nx-window .titlebar {
   height: var(--title-height);
   flex: 0 0 auto;
   display: flex;
   align-items: center;
-  gap: 3px;
-  padding: 0 2px 2px;
-  margin: 1px 1px 0;
+  gap: var(--title-gap);
+  padding: 0 var(--title-inset) var(--title-shadow);
+  margin: var(--title-ledge) var(--title-ledge) 0;
   color: var(--white);
   cursor: move;
-  background: linear-gradient(to bottom,
-    var(--black) 0 19px, var(--dark) 19px 20px, var(--black) 20px 21px);
+  background: var(--title-active);
 }
-/* The bar is 19 rows whether it is active or not, and the two rows under it
-   are the shadow. On an active bar the first of those reads as gray against
-   black; on an inactive one it would be the bar's own color and would simply
-   make the bar look a row taller, so it is black here. Measured off the real
-   File Viewer, whose gray bar ends after 19 rows with two black ones under it. */
 nx-window[inactive] .titlebar {
-  background: linear-gradient(to bottom,
-    var(--dark) 0 19px, var(--black) 19px 21px);
+  background: var(--title-inactive);
 }
 
-/* Both window buttons are the originals, 15 by 15, bevel and glyph in one
-   bitmap. The miniaturize one is a little window, not a filled square. */
+/* Both window buttons are the originals, bevel and glyph in one bitmap. The
+   miniaturize one is a little window, not a filled square. */
 nx-window .wbtn {
-  width: 15px; height: 15px;
+  width: var(--window-button); height: var(--window-button);
   flex: 0 0 auto;
   cursor: default;
 }
 nx-window .wbtn.mini { background-image: var(--wbtn-mini); }
 nx-window .wbtn.close { background-image: var(--wbtn-close); }
 
+/* The close button is the browser's own button, so the keyboard reaches it,
+   and it wears none of what the kit draws a panel's button with: the bitmap is
+   bevel and glyph at once. Written with the title bar in it, so it outweighs
+   the pressed panel button's rule as well, which would put the sunken edge
+   around it. */
+nx-window .titlebar button.wbtn {
+  appearance: none;
+  border: 0;
+  border-image: none;
+  padding: 0;
+  background-color: transparent;
+}
+
+/* Where the keyboard is: the ring every control of this desk wears for the
+   keyboard, in white rather than black, because the bar it stands on is black
+   when the window is in front and dark gray behind, and white is what the bar
+   already writes its title in. The bar leaves exactly the ring's width and its
+   gap above and below the button. */
+nx-window .titlebar button.wbtn:focus-visible {
+  outline: var(--focus-ring) solid var(--white);
+  outline-offset: var(--focus-gap);
+}
+
 nx-window .title { flex: 1; text-align: center; font-weight: bold; }
+
+/* A window the keyboard is moving or resizing wears the ring every control of
+   this desk wears for the keyboard, around its frame. In white, as on the
+   close button, because what stands around a window is mostly the desktop's
+   blue gray, where white reads at about seven to one and black at three. */
+nx-window[moving], nx-window[resizing] {
+  outline: var(--focus-ring) solid var(--white);
+  outline-offset: var(--focus-gap);
+}
 
 /* Most windows hold their content clear of the frame. A terminal does not: its
    text view runs to the edge on every side, which is what flush says. */
@@ -466,16 +680,15 @@ nx-window .resizer .middle { flex: 1; }
 nx-menu {
   position: absolute;
   display: block;
-  /* As wide as its longest entry, and never narrower than the 148 the
-     original's own menu measures. NeXTSTEP's menus were the width of what
-     was in them: the Workspace's holds ten entries and Preferences' five,
-     and neither wraps. An entry that wraps writes its second line over the
-     next one, which is what a fixed width does the first time a wording
-     runs long. */
-  min-width: 148px;
+  /* As wide as its longest entry with NeXTSTEP's margins, and never narrower
+     than the Workspace menu (--menu-width-min). NeXTSTEP's menus are the
+     width of what is in them, so none wraps. An entry that wraps writes its
+     second line over the next one, which is what a fixed width does the first
+     time a wording runs long. */
+  min-width: var(--menu-width-min);
   width: max-content;
   z-index: 60;
-  border: 1px solid var(--black);
+  border: var(--frame-line) solid var(--black);
   background: var(--light);
 }
 
@@ -484,7 +697,7 @@ nx-menu-item {
   height: var(--row);
   display: flex;
   align-items: center;
-  padding: 0 6px;
+  padding: 0 var(--entry-inset-end) 0 var(--entry-inset-start);
 }
 
 nx-menu .title {
@@ -501,7 +714,7 @@ nx-menu .title {
   text-overflow: ellipsis;
   display: block;
   line-height: var(--row);
-  padding: 0 6px;
+  padding: 0 var(--entry-inset-end) 0 var(--entry-inset-start);
   /* And it has no say in how wide the menu is. A title is the name of a
      thing, which can be any length, while the entries are what the menu is
      for. Zero takes it out of the width the entries decide, and the minimum
@@ -518,10 +731,15 @@ nx-menu-item {
   /* One line each. An entry is one row tall, so a wrapped one writes over the
      entry below it. */
   white-space: nowrap;
-  border-top: 1px solid var(--white);
-  /* One pixel of black at the very bottom, one of gray above it. The later
-     shadow is painted under the earlier one, so black wins the last row. */
-  box-shadow: inset 0 -2px 0 var(--dark), inset 0 -1px 0 var(--black);
+  border-top: var(--entry-highlight) solid var(--white);
+  /* One pixel of black at the very bottom, one of gray above it. CSS paints
+     the first shadow listed on top, so the black one comes first. */
+  box-shadow: inset 0 calc(-1 * var(--frame-line)) 0 var(--black),
+              inset 0 calc(-1 * var(--entry-shadow)) 0 var(--dark);
+  /* The line is centered over the face rather than the whole entry, since the
+     shadow takes no room of its own, and lifted by --cap-lift, so
+     centering it shortens the box by twice that at its foot. */
+  padding-bottom: calc(var(--entry-shadow) + 2 * var(--cap-lift));
   cursor: default;
 }
 nx-menu-item:last-child,
@@ -536,6 +754,14 @@ nx-menu-item[last] { box-shadow: none; }
 nx-menu-item:hover { background: var(--white); }
 nx-menu-item:active { background: var(--black); color: var(--white); }
 
+/* The entry the keyboard is on takes the same white as the one under the
+   pointer, because both say where the hand is, and no ring: a ring round one
+   row of a column reads as a second kind of mark the menu does not have. In a
+   pop-up list the item the keyboard is on is lit instead, as the one under
+   the held mouse is, which popup.js does. */
+nx-menu-item:focus { outline: none; }
+nx-menu-item:focus-visible { background: var(--white); }
+
 /* An entry of a pop-up list, which popup.js builds out of these entries
    because NeXTSTEP drew its pop-up lists as menus. The mouse is already down
    there, so the entry under it is the one being pressed, and it is drawn the
@@ -548,6 +774,7 @@ nx-menu-item[lit] { background: var(--black); color: var(--white); }
    would happen. */
 nx-menu-item[disabled] { color: var(--dark); }
 nx-menu-item[disabled]:hover,
+nx-menu-item[disabled]:focus-visible,
 nx-menu-item[disabled]:active { background: none; color: var(--dark); }
 
 /* The place a picture goes, at the size NeXTSTEP put beside a line of menu
@@ -557,9 +784,9 @@ nx-menu-item[disabled]:active { background: none; color: var(--dark); }
 nx-menu-item .mark { display: none; }
 nx-menu[with-icons] nx-menu-item .mark {
   display: block;
-  width: 16px; height: 16px;
+  width: var(--mark-size); height: var(--mark-size);
   background-size: contain;
-  margin-right: 6px;
+  margin-right: var(--mark-gap);
   flex: 0 0 auto;
 }
 
@@ -573,7 +800,7 @@ nx-menu[context] .title { cursor: default; }
 
 /* Pushed to the right edge on its own, so an entry carrying a picture keeps
    the picture and its words together on the left. */
-nx-menu-item .key { font-size: 11px; margin-left: auto; }
+nx-menu-item .key { font-size: var(--key-size); margin-left: auto; }
 
 /* --- nx-popup ----------------------------------------------------------- */
 
@@ -608,7 +835,7 @@ nx-popup .popup-mark {
   height: 6px;
   margin: 0 2px 2px 0;
   background: var(--light);
-  border: 1px solid;
+  border: var(--edge-border) solid;
   border-image: var(--raised);
   box-shadow: 2px 2px 0 var(--dark);
 }
@@ -628,7 +855,7 @@ nx-popup .popup-button:disabled .popup-mark {
   position: absolute;
   z-index: 95;
   width: max-content;
-  border: 1px solid var(--black);
+  border: var(--frame-line) solid var(--black);
   background: var(--light);
 }
 
@@ -690,7 +917,8 @@ nx-tile {
      bevel the original gives a tile: the 68 of --dock-width is 64 of tile and
      that bevel on each side. The inner shadow of the one-pixel edge is left
      off, so the two pixels stay one color on each side. */
-  border-width: 2px;
+  --tile-bevel: 2px;
+  border-width: var(--tile-bevel);
   box-shadow: none;
   /* The face runs diagonally, not down. Measured at the four corners of a tile
      it reads #aaaaaa top left and #555555 bottom right, with the other two
@@ -708,6 +936,19 @@ nx-tile {
    says so before the hand lets go. */
 nx-tile[carried] { opacity: var(--lifted); }
 nx-tile[carried][leaving] { visibility: hidden; }
+
+/* The tile the keyboard is on wears the ring every control of this desk wears
+   for the keyboard, and never the browser's own. Inside the bevel rather than
+   around the tile, because the tiles of the dock touch one another and the
+   column stands against the edge of the screen, so a ring outside would be
+   drawn over the tiles beside it and cut off by the edge. A tile has no
+   chosen look to borrow instead: NeXTSTEP drew nothing on one but whether its
+   application runs. */
+nx-tile:focus { outline: none; }
+nx-tile:focus-visible {
+  outline: var(--focus-ring) solid var(--black);
+  outline-offset: calc(-1 * (var(--tile-bevel) + var(--focus-gap) + var(--focus-ring)));
+}
 
 /* A tile being carried, and an icon on its way to the floor. Above
    everything, because they pass over the windows, and deaf to the pointer,
@@ -777,6 +1018,11 @@ nx-scroller {
   display: grid;
   grid-template-columns: auto 1fr;
   grid-template-rows: 1fr auto;
+  /* The sunken edge's inner line, black along the top and the left, lies on
+     the first pixel inside the border (base.css), and the bar and the view
+     start after it, as every scroller of the File Viewer and of Edit's Open
+     panel does: dark gray, black, then what scrolls. */
+  padding: var(--edge-border) 0 0 var(--edge-border);
 }
 nx-scroller > .bar { grid-row: 1 / -1; grid-column: 1; }
 nx-scroller > .bar.across { grid-row: 2; grid-column: 2; }
@@ -786,13 +1032,18 @@ nx-scroller > :not(.bar) { grid-row: 1; grid-column: 2; }
 nx-scroller[bars="across"] > .bar.across { grid-column: 1 / -1; }
 nx-scroller[bars="across"] > :not(.bar) { grid-column: 1 / -1; }
 
+/* A light gray line runs round the bar's face and between the trough and each
+   arrow, and the black line stands against the view, as every scroller of the
+   File Viewer and of Edit's Open panel has them. */
 nx-scroller .bar {
   width: var(--scroller);
   flex: 0 0 auto;
   display: flex;
   flex-direction: column;
-  border-right: 1px solid var(--black);
-  background: repeating-conic-gradient(var(--dark) 0 25%, var(--light) 0 50%) 0 0 / 2px 2px;
+  gap: var(--scroller-line);
+  padding: var(--scroller-line);
+  border-right: var(--frame-line) solid var(--black);
+  background: var(--light);
 }
 
 /* The same bar turned on its side: as tall as the other is wide, its line
@@ -803,23 +1054,20 @@ nx-scroller .bar.across {
   height: var(--scroller);
   flex-direction: row;
   border-right: 0;
-  border-top: 1px solid var(--black);
+  border-top: var(--frame-line) solid var(--black);
 }
 
 /* The trough holds the knob and gives it the room it slides in. */
-nx-scroller .trough { flex: 1 1 auto; position: relative; min-height: 0; min-width: 0; }
+nx-scroller .trough { flex: 1 1 auto; position: relative; min-height: 0; min-width: 0; background: var(--trough); }
 
-/* As wide as the trough holds, which is as wide as an arrow button below it.
-   The two are the same raised part of one bar and a reader sees them together,
-   so a knob inset by a pixel reads as the trough leaking down both its sides
-   and as a knob that missed its own bar. Inset it was: measured at 19 against
-   the button's 21.5 on a desk at 125 per cent. */
+/* As wide as the trough holds, which is as wide as an arrow button below it:
+   the face's 16 px, as the original's knob and arrows are. */
 nx-scroller .knob {
   position: absolute;
   left: 0; right: 0;
   top: 0;
   background: var(--light);
-  border: 1px solid;
+  border: var(--edge-border) solid;
   border-image: var(--raised);
   cursor: default;
 }
@@ -828,12 +1076,10 @@ nx-scroller .knob::after {
   content: "";
   position: absolute;
   top: 50%; left: 50%;
-  width: 5px; height: 5px;
-  margin: -3px 0 0 -3px;
-  border-radius: 50%;
-  border: 1px solid var(--dark);
-  border-bottom-color: var(--white);
-  border-right-color: var(--white);
+  width: var(--dimple-size);
+  height: var(--dimple-size);
+  margin: calc(var(--dimple-size) / -2) 0 0 calc(var(--dimple-size) / -2);
+  background: var(--dimple);
 }
 
 /* A knob in the bar along the foot slides the other way, so what is pinned is
@@ -846,35 +1092,27 @@ nx-scroller .bar.across .knob {
 
 /* Both arrows sit at the far end of the bar, side by side, and they go away
    with the knob when there is nothing to scroll. */
-nx-scroller .arrows { flex: 0 0 auto; }
-nx-scroller .bar.across .arrows { display: flex; }
+nx-scroller .arrows { flex: 0 0 auto; display: flex; flex-direction: column; gap: var(--scroller-line); }
+nx-scroller .bar.across .arrows { flex-direction: row; }
 nx-scroller .step {
   width: 100%;
-  height: var(--scroller);
+  height: var(--scroller-face);
   display: grid;
   place-items: center;
   background: var(--light);
-  border: 1px solid;
+  border: var(--edge-border) solid;
   border-image: var(--raised);
   cursor: default;
 }
 nx-scroller .step:active { border-image: var(--sunken); }
-nx-scroller .step i {
-  width: 0; height: 0;
-  border-left: 5px solid transparent;
-  border-right: 5px solid transparent;
-}
-nx-scroller .step.up i { border-bottom: 6px solid var(--black); }
-nx-scroller .step.down i { border-top: 6px solid var(--black); }
+/* NeXTSTEP's own arrows, cut out of the grabs. */
+nx-scroller .step i { width: var(--arrow-size); height: var(--arrow-size); }
+nx-scroller .step.up i { background: var(--arrow-up); }
+nx-scroller .step.down i { background: var(--arrow-down); }
 
-nx-scroller .bar.across .step { width: var(--scroller); height: 100%; }
-nx-scroller .bar.across .step i {
-  border-left: 0; border-right: 0;
-  border-top: 5px solid transparent;
-  border-bottom: 5px solid transparent;
-}
-nx-scroller .step.left i { border-right: 6px solid var(--black); }
-nx-scroller .step.right i { border-left: 6px solid var(--black); }
+nx-scroller .bar.across .step { width: var(--scroller-face); height: 100%; }
+nx-scroller .step.left i { background: var(--arrow-left); }
+nx-scroller .step.right i { background: var(--arrow-right); }
 
 /* The view beside the bar scrolls; the bar draws the state, so the browser's
    own scrollbar stays out of the way. WebKit ignores scrollbar-width, which is
@@ -1050,6 +1288,17 @@ nx-thing[chosen] { --mark: var(--white); }
 /* While a thing is being carried, the one it came from dims. */
 nx-thing[lifting] { opacity: var(--lifted); }
 
+/* The thing the keyboard is on wears the ring every control of this desk
+   wears for the keyboard, around its name, and never the browser's own. Not
+   the white of the chosen mark, which is what a menu entry the keyboard is on
+   wears: a shelf has a chosen thing as well, the arrows move the keyboard
+   without choosing, and the two have to be told apart. Around the name rather
+   than around the whole tile, because the name is what the white mark sits
+   behind and a ring as wide as the tile would take in the window's gray on
+   either side of a short one. */
+nx-thing:focus { outline: none; }
+nx-thing:focus-visible .name { outline: var(--focus-ring) solid var(--black); outline-offset: var(--focus-gap); }
+
 /* --- the panel that asks before it changes anything --------------------- */
 
 /* Every selector here begins at nx-ask, and the element itself is the layer
@@ -1089,7 +1338,7 @@ nx-ask .panel {
      thirteen pixels off the frame, which is what happened. The kit owns its
      own geometry. */
   padding: 0;
-  border: 1px solid var(--black);
+  border: var(--frame-line) solid var(--black);
   background: var(--light);
   box-shadow: 4px 4px 0 rgba(0,0,0,.35);
   display: flex;
@@ -1099,11 +1348,10 @@ nx-ask .titlebar {
   height: var(--title-height);
   display: flex;
   align-items: center;
-  padding: 0 2px 2px;
-  margin: 1px 1px 0;
+  padding: 0 var(--title-inset) var(--title-shadow);
+  margin: var(--title-ledge) var(--title-ledge) 0;
   color: var(--white);
-  background: linear-gradient(to bottom,
-    var(--black) 0 19px, var(--dark) 19px 20px, var(--black) 20px 21px);
+  background: var(--title-active);
 }
 /* The row the panel names itself in, and the groove under it.
 
@@ -1127,7 +1375,17 @@ nx-ask .naming {
   padding: 14px;
   border-bottom: 1px solid var(--dark);
 }
-nx-ask .naming .icon { width: 48px; height: 48px; background-size: contain; }
+/* The icon at its own size, filling the well from its outer edge, and the
+   raised edge drawn over its outermost pixels: the figure's well is 48 by 48
+   with its edge, columns 9 to 56 and rows 32 to 79, the way a NeXTSTEP
+   button draws its bezel over its image. Fitted inside the edge instead, the
+   picture would be resampled to 46 pixels. */
+nx-ask .naming .icon {
+  width: var(--icon);
+  height: var(--icon);
+  background-size: var(--icon);
+  background-origin: border-box;
+}
 
 /* Bold, and larger than the sentences below it. The chapter states no size
    anywhere, so this is the figure measured: the name's capitals are 14 pixels
@@ -1173,19 +1431,12 @@ nx-ask .lines p:last-child { margin: 0; }
    the color of the sentence it stands in rather than taking one of its own. */
 nx-ask .lines a { color: inherit; }
 
-/* The line a panel takes an answer on, which is a name or a password. NeXT's
-   text fields are white, sunken and one line tall. Its edge is the `sunken`
-   class in base.css, the edge every sunken surface on the desk is drawn
-   with. */
-nx-ask .entry {
-  width: 100%;
+/* The question's field is the kit's text field from field.css, under the words,
+   in the monospaced face, because what it takes is a name or a password. */
+nx-ask input.entry {
   margin-top: 10px;
-  font: 12px var(--mono);
-  color: var(--black);
-  background: var(--white);
-  padding: 3px 5px;
+  font: var(--text-size) var(--mono);
 }
-nx-ask .entry:focus { outline: 1px solid var(--black); outline-offset: 1px; }
 
 /* The button Return presses carries the Return-key symbol, to the right of its
    label, and it carries it only while Return will press it, which here is
@@ -1207,8 +1458,8 @@ nx-ask button.returns::after {
   display: inline-block;
   width: 15px;
   height: 10px;
-  margin-left: 7px;
-  transform: translateY(1px);
+  margin-left: var(--return-gap);
+  transform: translateY(var(--return-drop));
   background: var(--return-key) no-repeat;
 }
 
@@ -1251,7 +1502,7 @@ nx-notifications[corner^="bottom"] {
 nx-notification {
   margin-bottom: var(--pane-pad);
   overflow: hidden;
-  border: 1px solid var(--black);
+  border: var(--frame-line) solid var(--black);
   background: var(--light);
   box-shadow: 4px 4px 0 rgba(0,0,0,.35);
   cursor: default;
@@ -1265,14 +1516,13 @@ nx-notification .titlebar {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  padding: 0 2px 2px;
-  margin: 1px 1px 0;
-  background: linear-gradient(to bottom,
-    var(--black) 0 19px, var(--dark) 19px 20px, var(--black) 20px 21px);
+  padding: 0 var(--title-inset) var(--title-shadow);
+  margin: var(--title-ledge) var(--title-ledge) 0;
+  background: var(--title-active);
 }
 nx-notification .close {
-  width: 15px;
-  height: 15px;
+  width: var(--window-button);
+  height: var(--window-button);
   background-image: var(--wbtn-close);
 }
 
@@ -1292,13 +1542,15 @@ nx-notification .sign {
 }
 
 /* The headline in the bold and the size nx-ask names itself in, and the
-   message in the panel's ordinary type. */
+   message in the panel's ordinary type. A line break in the message starts a
+   new line, so a code or a figure can stand on a line of its own under the
+   sentence; the Pi's kernel draws its notifications with the same breaks. */
 nx-notification .headline {
   margin: 2px 0 4px;
   font-size: calc(var(--text-size) * 14 / 11);
   font-weight: bold;
 }
-nx-notification .message { margin: 0; line-height: 1.35; }
+nx-notification .message { margin: 0; line-height: 1.35; white-space: pre-line; }
 
 /* --- nx-viewer ---------------------------------------------------------- */
 
@@ -1456,17 +1708,26 @@ nx-field {
   background: var(--live);
 }
 
+/* The words' line lifted by --cap-lift from above and given back below, so
+   the capitals stand in the middle of the face and the button keeps its
+   height. */
 button {
   font: var(--text-size) var(--font);
   color: var(--black);
   background: var(--light);
-  padding: 3px 14px;
+  padding: calc(var(--button-pad-block) - var(--cap-lift)) var(--button-pad-inline)
+           calc(var(--button-pad-block) + var(--cap-lift));
   cursor: pointer;
 }
-/* Pressed, a button wears the sunken edge instead. */
-button:active {
+/* Pressed, a button wears the sunken edge instead. Only one that can be
+   pressed: browsers match :active on a disabled button while the mouse is held
+   on it, and the sunken edge would then say it took a click it never gets. */
+button:not(:disabled):active {
   border-image: var(--sunken);
-  padding: 4px 13px 2px 15px;
+  padding: calc(var(--button-pad-block) - var(--cap-lift) + var(--button-press))
+           calc(var(--button-pad-inline) - var(--button-press))
+           calc(var(--button-pad-block) + var(--cap-lift) - var(--button-press))
+           calc(var(--button-pad-inline) + var(--button-press));
 }
 
 /* One that cannot be pressed, dimmed rather than taken away. The same gray a
@@ -1480,7 +1741,7 @@ button:disabled { color: var(--dark); cursor: default; }
    focus-visible rather than focus, so a button that was clicked does not keep
    a ring round it: the browser draws one on a click too, and on a panel whose
    only other marking is position that ring reads as naming the default. */
-button:focus-visible { outline: 1px solid var(--black); outline-offset: 1px; }
+button:focus-visible { outline: var(--focus-ring) solid var(--black); outline-offset: var(--focus-gap); }
 
 /* The button carrying a block's purpose is the last one in the row and is
    marked by standing there, which is the only marking the Panels chapter gives
@@ -1494,7 +1755,7 @@ button:focus-visible { outline: 1px solid var(--black); outline-offset: 1px; }
 .buttons {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
+  gap: var(--buttons-gap);
   margin-top: 19px;
   flex: 0 0 auto;
 }
@@ -1506,7 +1767,7 @@ button:focus-visible { outline: 1px solid var(--black); outline-offset: 1px; }
    */
 nx-window:not([fixed]) .buttons:last-child { padding-bottom: var(--pane-pad); }
 
-.note { margin: 8px 0 0; font-size: 11px; flex: 0 0 auto; }
+.note { margin: 8px 0 0; font-size: var(--note-size); flex: 0 0 auto; }
 /* A note with nothing in it takes no room at all. Its margin would otherwise
    hold a gap open under whatever is above it, which in the File Viewer is the
    band that has to reach the resize bar. */
@@ -1534,7 +1795,7 @@ nx-window:not([fixed]) .buttons:last-child { padding-bottom: var(--pane-pad); }
   gap: 7px;
   padding: 2px 6px;
   background: var(--notice);
-  border: 1px solid;
+  border: var(--edge-border) solid;
   border-image: var(--sunken);
   font-weight: bold;
   text-align: center;
@@ -1567,8 +1828,8 @@ input.switch,
 input.radio {
   appearance: none;
   flex: 0 0 auto;
-  width: 15px;
-  height: 15px;
+  width: var(--two-state);
+  height: var(--two-state);
   margin: 0;
   border: 0;
   background: var(--light) no-repeat;
@@ -1582,10 +1843,7 @@ input.radio:checked { background-image: var(--radio-on); }
 
 /* Where the keyboard is, as a button shows it. */
 input.switch:focus-visible,
-input.radio:focus-visible {
-  outline: 1px solid var(--black);
-  outline-offset: 1px;
-}
+input.radio:focus-visible { outline: var(--focus-ring) solid var(--black); outline-offset: var(--focus-gap); }
 
 /* A button with its words beside it, in either order, and the words greyed
    with the button when it cannot be used: "Disabling greys the text and
@@ -1593,17 +1851,251 @@ input.radio:focus-visible {
 label.two-state {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: var(--two-state-gap);
   cursor: default;
 }
 label.two-state:has(input:disabled) { color: var(--dark); }
 
+/* --- a text field -------------------------------------------------------- */
+
+/* A place to type: white, sunken and one line tall, as the Controls chapter
+   makes one, and its edge is the one every sunken surface on the desk is drawn
+   with. It spans the box it stands in and can stand in any window. A field of
+   several lines is the same field taller, and nobody drags it to another size.
+   Disabled greys the text and leaves the white as it is. The attention panel
+   sets its own line in the monospaced face. */
+input.entry,
+textarea.entry {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  font: var(--text-size) var(--font);
+  color: var(--black);
+  background: var(--white);
+  padding: var(--field-pad-block) var(--field-pad-inline);
+  border: var(--edge-border) solid;
+  border-image: var(--sunken);
+}
+textarea.entry { resize: none; line-height: 1.3; }
+input.entry:disabled,
+textarea.entry:disabled { color: var(--dark); }
+input.entry:focus,
+textarea.entry:focus { outline: var(--focus-ring) solid var(--black); outline-offset: var(--focus-gap); }
+
+/* --- a titled group ------------------------------------------------------ */
+
+/* What Preferences uses wherever it offers a choice of a few: a groove round
+   the group with its name set into the top of it. Measured off the Keyboard
+   module on the running system: the groove is one row of shadow with one of
+   light inside it. */
+.group {
+  position: relative;
+  margin: 0;
+  /* A fieldset will not go below its content's width without this, which is
+     the one thing about it that is not like any other box. */
+  min-width: 0;
+  /* The groove runs through the middle of the title, so the content begins
+     that half plus the air the original leaves under it. */
+  padding: calc(var(--line) / 2 + var(--group-air)) var(--group-pad) var(--group-pad);
+  border: 0;
+}
+
+/* The groove, drawn here rather than as the fieldset's own border.
+   A browser places that border itself, from the height of the legend, and
+   where its arithmetic falls on half a pixel the line comes out as a blend of
+   two grays across two rows. Measured in Chrome 152: sharp at a title height
+   of 17 and soft at 16, 18 and 20, which is a rule about the browser rather
+   than about this design. Drawn from a length this stylesheet states, it lands
+   where it is put, in every browser and at every size.
+
+   The kit's groove, as base.css states it: two rectangles lit against each
+   other, which is a notch cut into a surface that stays where it is. Not the
+   sunken edge, which says the surface inside it sits lower, and which this
+   group's does not. */
+.group::before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--line) / 2) 0 0;
+  border: var(--edge-border) solid;
+  border-image: var(--groove);
+  pointer-events: none;
+}
+
+/* The title, centered, sitting over the groove and carrying the face color so
+   that both rows of it stop at the words. Its own padding is how far short of
+   them they stop. A fieldset cuts its border for a legend and leaves an inset
+   shadow alone, so the light row would otherwise run on behind the word.
+   Taken out of the flow as well, because a legend left in it puts the
+   fieldset's padding box underneath itself, and everything positioned against
+   that box then begins half a title too low. */
+.group legend {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  width: max-content;
+  margin-inline: auto;
+  padding: 0 var(--group-title-gap);
+  font-size: var(--text-size);
+  line-height: var(--line);
+  background: var(--light);
+}
+
+/* --- a selection list ---------------------------------------------------- */
+
+/* A list of choices, light gray, its chosen row white with black words, as
+   NeXTSTEP 3.3 draws a selection list and each column of a browser: measured
+   off Edit's Open panel and the File Viewer. A row is 15 px, and its words
+   stand with their capitals in its middle, lifted by --cap-lift as a button's
+   are: the row keeps twice that below them, which centering halves. */
+.options {
+  background: var(--light);
+  min-height: 100%;
+}
+
+.option {
+  height: var(--list-row);
+  display: flex;
+  align-items: center;
+  padding: 0 var(--list-inset) calc(2 * var(--cap-lift));
+  cursor: default;
+}
+
+.option[chosen] {
+  background: var(--white);
+}
+
+/* Where the keyboard is, in a list that takes the arrow keys itself while it
+   has the focus, as the lists of the F12 menu's mockup do, having no pointer
+   to rely on: the kit's black ring around the list. */
+.options:focus-visible { outline: var(--focus-ring) solid var(--black); outline-offset: var(--focus-gap); }
+
+/* Where the keyboard is, in a list whose rows take it one at a time, as the
+   kit's `choosing="row"` has them: the ring inside the row it is on, so the
+   white of the chosen row stays the one mark of a choice, and a row against
+   the edge of its scroller is not cut. */
+.option:focus-visible {
+  outline: var(--focus-ring) solid var(--black);
+  outline-offset: calc(-1 * (var(--focus-gap) + var(--focus-ring)));
+}
+
+/* --- a browser ----------------------------------------------------------- */
+
+/* NeXTSTEP 3.3's browser as its Open panel has one, measured off Edit's: two
+   columns in view side by side, each titled with its folder and with a
+   scroller of its own, an arrow on every folder, and a scroller along the
+   foot that moves along the path, a plain strip while every column is in
+   view.
+
+   An nx-scroller with the class browser and bars="across" holds a .path of
+   .column elements. Each column is a .heading and an nx-scroller around a
+   list (list.css), whose folders carry an i.branch after their words. */
+nx-scroller.browser {
+  border: 0;
+  padding: 0;
+}
+
+/* The strip along the foot is sunken on its own, under the lists rather than
+   round them: its edge, the inner line of that edge along the top and left,
+   the bar's light gray line, and its face, 21 px tall in all. */
+.browser > .bar.across {
+  height: calc(var(--scroller-face) + 2 * var(--scroller-line) + 3 * var(--edge-border));
+  border: var(--edge-border) solid;
+  border-image: var(--sunken);
+  padding: calc(var(--edge-border) + var(--scroller-line)) var(--scroller-line) var(--scroller-line)
+    calc(var(--edge-border) + var(--scroller-line));
+}
+
+.browser .path {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - var(--browser-gap)) / 2);
+  column-gap: var(--browser-gap);
+  padding-bottom: var(--browser-title-gap);
+}
+
+.browser .column {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  row-gap: var(--browser-title-gap);
+  min-height: 0;
+}
+
+/* A column's title: its folder's name, white and bold on the dark gray, in a
+   sunken edge whose inner line is black along the top and left and the
+   panel's light gray along the foot and right. */
+.browser .heading {
+  height: var(--browser-title);
+  display: grid;
+  place-items: center;
+  padding: var(--edge-border);
+  background: var(--dark) content-box;
+  color: var(--white);
+  font-weight: bold;
+  border: var(--edge-border) solid;
+  border-image: var(--sunken);
+}
+
+/* A folder's arrow stands at the right of its row, 5 px from the list's edge
+   as the Open panel has it. */
+.browser .option {
+  justify-content: space-between;
+  gap: var(--list-inset);
+  padding-right: calc(var(--list-inset) + var(--branch-gap));
+}
+
+/* The arrow stands in the middle of its row, 4 px from its top, so it is
+   not lifted with the row's words (list.css). */
+.browser .branch {
+  flex: 0 0 var(--branch-size);
+  height: var(--branch-size);
+  position: relative;
+  top: var(--cap-lift);
+  background: var(--branch);
+  image-rendering: pixelated;
+}
+
+.browser .option[chosen] .branch { background-image: var(--branch-chosen); }
+
+/* --- a row of choice cells ----------------------------------------------- */
+
+/* The cells of one group, touching, in the middle of it. The chosen one is
+   white where the others are gray, as the Keyboard module draws it. */
+.choices {
+  display: flex;
+  justify-content: center;
+}
+
+/* One of them. The same raised cell as a Preferences module, which is the
+   one shape this interface gives anything that can be chosen.
+
+   As tall as what stands in it and its padding, rather than a height written
+   down: the letter is the size that button sets, so the tallest of them is
+   what the row is built from, and a number here would be that number plus
+   whatever air was left over. They are in a flex row, so all five take the
+   height of the tallest. */
+.choice {
+  min-width: var(--choice-min);
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  background: var(--light);
+  border: var(--edge-border) solid;
+  border-image: var(--raised);
+  cursor: default;
+  padding: var(--choice-pad-block) var(--choice-pad-inline);
+}
+.choice[chosen] { background: var(--white); }
+
+/* Where the keyboard is, as on a button. */
+.choice:focus-visible { outline: var(--focus-ring) solid var(--black); outline-offset: var(--focus-gap); }
+
 /* --- nx-slider ----------------------------------------------------------- */
 
-/* A knob in a trough, which is what NeXTSTEP gave anything read along a scale.
-   It is the scroller's own pair of parts laid on its side: the same checkered
-   trough, the same raised knob with a dimple in it, and the same grays, so this
-   needs nothing that is not already in the kit.
+/* A knob in a trough, which is what NeXTSTEP gave anything read along a scale,
+   drawn as NeXTSTEP 3.3's Preferences draws its sliders: a checkered trough
+   14 px high inside the slot's one line, black at its top and left and white
+   at its bottom and right, and a knob of two raised halves filling it.
 
    It moves between the values it is given rather than sliding freely, because
    every scale in this interface is a set of steps and nothing between them
@@ -1615,40 +2107,36 @@ nx-slider {
   /* Lined up on the trough rather than on the whole scale, so the unit sits
      beside the knob and not beside the ticks above it. */
   align-items: end;
-  gap: 8px;
-}
-
-/* The trough with its ticks under it. The width is stated here so both take it
-   from one place and a tick stands under the knob rather than beside it. */
-nx-slider .scale {
-  --knob-width: 22px;
+  gap: var(--slider-gap);
 }
 
 /* The trough. Its checker of #555555 and #aaaaaa reads as a gray halfway
    between them, which is how a machine with four grays drew a fifth, and it is
-   what the scroller's own trough is filled with. */
+   what the scroller's own trough is filled with, here starting dark at the top
+   left as NeXTSTEP's sliders do. Round it runs the slot's single line. */
 nx-slider .trough {
   position: relative;
   /* So the knob's own travel can be stated as a share of the trough. Without
      it `cqw` would measure whatever container stands further out, and the knob
      would run off the end. */
   container-type: inline-size;
-  height: var(--scroller);
-  border: 1px solid;
-  border-image: var(--sunken);
-  background: repeating-conic-gradient(var(--dark) 0 25%, var(--light) 0 50%) 0 0 / 2px 2px;
+  height: var(--slider-height);
+  border: var(--edge-border) solid;
+  border-image: var(--slot);
+  background: var(--trough);
+  background-position: var(--slider-trough-phase) 0;
   cursor: default;
 }
 
+/* The knob, NeXTSTEP's own picture: the trough's height inside its edge, and
+   wide enough to take hold of. */
 nx-slider .knob {
   position: absolute;
   top: 0;
   bottom: 0;
   left: 0;
-  width: var(--knob-width);
-  background: var(--light);
-  border: 1px solid;
-  border-image: var(--raised);
+  width: var(--slider-knob-width);
+  background: var(--slider-knob);
   /* Moved with a transform, so traveling between two steps costs the
      compositor and nothing else. */
   transition: transform var(--slide-time, 120ms) ease-out;
@@ -1658,22 +2146,6 @@ nx-slider .knob {
    would have it trailing behind the hand holding it. */
 nx-slider[dragging] .knob { transition: none; }
 
-/* The dimple, which is what you take hold of. The scroller's knob carries the
-   same one. */
-nx-slider .knob::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 5px;
-  height: 5px;
-  margin: -3px 0 0 -3px;
-  border-radius: 50%;
-  border: 1px solid var(--dark);
-  border-bottom-color: var(--white);
-  border-right-color: var(--white);
-}
-
 /* The ticks, one over each step, saying what the scale is made of before
    anybody touches it. Over rather than under, so the hand on the knob is not
    covering the figures it is aiming for. Each carries its step's figure alone,
@@ -1681,19 +2153,28 @@ nx-slider .knob::after {
 nx-slider .ticks {
   position: relative;
   height: var(--status-line);
-  margin-bottom: 2px;
+  margin-bottom: var(--tick-gap);
 }
 
 nx-slider .tick {
   position: absolute;
   top: 0;
-  /* Placed by its middle, so the figure stands under the knob rather than
-     starting there. */
-  transform: translateX(-50%);
+  /* As tall as the figures' line whether or not it carries a figure, so the
+     mark under it starts at the line's foot and reaches the trough's top
+     edge on every step. */
+  height: var(--status-line);
   font-size: var(--status-size);
   line-height: var(--status-line);
   color: var(--dark);
   white-space: nowrap;
+}
+
+/* The figure placed by its middle, so it stands over the knob rather than
+   starting there. Only the figure moves: a transform is not put on pixels,
+   and the line under it would be drawn half a pixel along. */
+nx-slider .tick .figure {
+  display: block;
+  transform: translateX(-50%);
 }
 
 /* The step in force. Black against the gray of the others, which is the one
@@ -1706,22 +2187,28 @@ nx-slider .tick::before {
   content: "";
   position: absolute;
   top: 100%;
-  left: 50%;
-  width: 1px;
-  height: 3px;
+  left: 0;
+  width: var(--tick-line);
+  height: var(--tick-length);
   background: var(--dark);
 }
 
 /* A scale offering one step is a reading rather than a choice, so its knob
-   fills the trough and stays where it is. */
+   stays at the start and the trough takes no pointer. */
 nx-slider[fixed] .trough { cursor: auto; }
-nx-slider[fixed] .knob::after { display: none; }
+
+/* A slider that can't be used now, as a switch whose words turn gray: its
+   trough light gray rather than the checker's half gray, as NeXTSTEP's
+   SliderCell fills a disabled bar with NX_LTGRAY, and no tick standing out
+   in black as the one in force. */
+nx-slider[disabled] .trough { cursor: auto; background: var(--light); }
+nx-slider[disabled] .tick[chosen] { color: var(--dark); }
 
 /* Focus is drawn on the trough rather than on the knob, because the trough is
    what the whole control is, and as the ring a button and a text field wear
    rather than as a color of the trough's edge, which is a picture. */
 nx-slider:focus { outline: none; }
-nx-slider:focus-visible .trough { outline: 1px solid var(--black); outline-offset: 1px; }
+nx-slider:focus-visible .trough { outline: var(--focus-ring) solid var(--black); outline-offset: var(--focus-gap); }
 
 /* The unit, said once. The ticks carry figures alone, so this is what makes
    them megahertz rather than megabytes. Set in the smaller type the interface
@@ -1729,7 +2216,7 @@ nx-slider:focus-visible .trough { outline: 1px solid var(--black); outline-offse
    the two sit level. */
 nx-slider .unit {
   font-size: var(--status-size);
-  line-height: var(--scroller);
+  line-height: var(--slider-height);
   color: var(--dark);
 }
 
@@ -1761,7 +2248,7 @@ nx-chart .field {
   padding: 6px;
   overflow: hidden;
   background: var(--black);
-  border: 1px solid;
+  border: var(--edge-border) solid;
   border-image: var(--sunken);
 }
 
@@ -1812,7 +2299,7 @@ nx-leds .lamps {
   gap: var(--led-gap);
   padding: calc((var(--lamps-height) - var(--led-height)) / 2 - 1px) 6px;
   background: var(--black);
-  border: 1px solid;
+  border: var(--edge-border) solid;
   border-image: var(--sunken);
 }
 
@@ -1878,7 +2365,7 @@ nx-leds .says::after {
   /* The line is the face's own, which fonts.py sets to 16 px in all three of
      the tables a browser might read it from. Stating a number here would be a
      second answer to that, and the two would part company the day one moved. */
-  font: var(--terminal-size)/normal var(--terminal-font);
+  font: var(--terminal-size)/normal var(--mono);
   white-space: pre-wrap;
   -webkit-user-select: text;
   user-select: text;

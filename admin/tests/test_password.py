@@ -8,6 +8,7 @@ source getting it wrong over and over is stopped.
 
 import os
 import stat
+import threading
 
 import pytest
 
@@ -105,26 +106,145 @@ def test_a_password_that_is_not_one_is_refused(secret, value):
     assert secret.claimed is False
 
 
-def test_a_file_that_says_nothing_leaves_the_machine_unclaimed(tmp_path):
-    """A truncated write leaves a file that exists and holds nothing, and an
-    empty secret must not match an empty answer."""
-    (tmp_path / "password").write_text("")
+class BrokenFile:
+    """A file whose write or flush fails after the live file was opened."""
 
+    def __init__(self, operation):
+        self.operation = operation
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *unused):
+        return False
+
+    def write(self, text):
+        if self.operation == "write":
+            raise OSError("injected write failure")
+        return len(text)
+
+    def flush(self):
+        if self.operation == "flush":
+            raise OSError("injected flush failure")
+
+    def fileno(self):
+        return 0
+
+
+@pytest.mark.parametrize("operation", ["write", "flush"])
+def test_a_failed_write_or_flush_preserves_the_previous_hash(secret, monkeypatch, operation):
+    secret.set("the first one")
+    before = secret.path.read_bytes()
+    monkeypatch.setattr(os, "fdopen", lambda *args, **kwargs: BrokenFile(operation))
+
+    with pytest.raises(OSError):
+        secret.set("the second one")
+
+    assert secret.path.read_bytes() == before
+    assert secret.matches("the first one") is True
+    assert list(secret.path.parent.iterdir()) == [secret.path]
+
+
+def test_a_failed_file_sync_preserves_the_previous_hash(secret, monkeypatch):
+    secret.set("the first one")
+    before = secret.path.read_bytes()
+    monkeypatch.setattr(
+        os, "fsync",
+        lambda descriptor: (_ for _ in ()).throw(OSError("injected sync failure")),
+    )
+
+    with pytest.raises(OSError):
+        secret.set("the second one")
+
+    assert secret.path.read_bytes() == before
+    assert secret.matches("the first one") is True
+    assert list(secret.path.parent.iterdir()) == [secret.path]
+
+
+def test_a_failed_replacement_preserves_the_previous_hash(secret, monkeypatch):
+    secret.set("the first one")
+    before = secret.path.read_bytes()
+    monkeypatch.setattr(
+        os, "replace",
+        lambda source, target: (_ for _ in ()).throw(OSError("injected rename failure")),
+    )
+
+    with pytest.raises(OSError):
+        secret.set("the second one")
+
+    assert secret.path.read_bytes() == before
+    assert secret.matches("the first one") is True
+    assert list(secret.path.parent.iterdir()) == [secret.path]
+
+
+@pytest.mark.parametrize("content", ["", "not a hash"])
+def test_an_empty_or_malformed_file_is_claimed_but_never_matches(tmp_path, content):
+    (tmp_path / "password").write_text(content)
     secret = Password(tmp_path / "password")
 
-    assert secret.claimed is False
-    assert secret.matches("") is False
+    assert secret.claimed is True
+    assert secret.matches("anything at all") is False
 
 
-def test_a_file_that_cannot_be_read_leaves_the_machine_unclaimed(tmp_path):
-    """Refusing every change is the safe direction to fail in."""
+def test_an_unreadable_file_is_claimed_but_never_matches(tmp_path):
     locked = tmp_path / "locked"
     locked.mkdir()
     os.chmod(locked, 0o000)
     try:
-        assert Password(locked / "password").claimed is False
+        secret = Password(locked / "password")
+        assert secret.claimed is True
+        assert secret.matches("anything at all") is False
     finally:
         os.chmod(locked, 0o700)
+
+
+class PausingFile:
+    """A file that pauses before writing so a reader can observe the live path."""
+
+    def __init__(self, handle, opened, resume):
+        self.handle = handle
+        self.opened = opened
+        self.resume = resume
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *unused):
+        return self.handle.__exit__(*unused)
+
+    def write(self, text):
+        self.opened.set()
+        assert self.resume.wait(5)
+        return self.handle.write(text)
+
+    def flush(self):
+        self.handle.flush()
+
+    def fileno(self):
+        return self.handle.fileno()
+
+
+def test_a_concurrent_reader_sees_the_old_or_new_complete_hash(secret, monkeypatch):
+    secret.set("the first one")
+    before = secret.path.read_bytes()
+    opened = threading.Event()
+    resume = threading.Event()
+    original = os.fdopen
+    monkeypatch.setattr(
+        os, "fdopen",
+        lambda *args, **kwargs: PausingFile(original(*args, **kwargs), opened, resume),
+    )
+    writer = threading.Thread(target=lambda: secret.set("the second one"))
+    writer.start()
+    try:
+        assert opened.wait(5)
+        assert secret.path.read_bytes() == before
+    finally:
+        resume.set()
+    writer.join(5)
+
+    assert not writer.is_alive()
+    assert secret.matches("the second one") is True
 
 
 def test_a_file_written_by_something_else_matches_nothing(tmp_path):
@@ -235,3 +355,129 @@ def test_wrong_answers_are_forgotten_once_the_window_has_passed():
     attempts.wrong("10.0.0.23")
 
     assert attempts.too_many("10.0.0.23") is False
+
+
+class Clock:
+    """A monotonic clock a test advances explicitly."""
+
+    def __init__(self):
+        self.now = 0.0
+
+    def __call__(self):
+        return self.now
+
+
+def test_expired_sessions_are_swept_without_being_looked_up():
+    clock = Clock()
+    sessions = Sessions(lasting=10, clock=clock)
+    expired = sessions.open()
+    clock.now = 5
+    active = sessions.open()
+
+    clock.now = 10
+    assert sessions.holds(active) is True
+
+    assert expired not in sessions.open_until
+    assert sessions.holds(expired) is False
+    assert len(sessions.open_until) == 1
+
+
+def test_expiry_happens_before_the_session_limit_evicts_anybody():
+    clock = Clock()
+    sessions = Sessions(lasting=10, clock=clock, limit=2)
+    expired = sessions.open()
+    clock.now = 5
+    active = sessions.open()
+    clock.now = 10
+
+    newest = sessions.open()
+
+    assert sessions.holds(expired) is False
+    assert sessions.holds(active) is True
+    assert sessions.holds(newest) is True
+    assert len(sessions.open_until) == 2
+
+
+def test_the_full_session_limit_signs_out_the_oldest_live_session():
+    sessions = Sessions(limit=2)
+    oldest = sessions.open()
+    active = sessions.open()
+
+    newest = sessions.open()
+
+    assert sessions.holds(oldest) is False
+    assert sessions.holds(active) is True
+    assert sessions.holds(newest) is True
+    assert len(sessions.open_until) == 2
+
+
+def test_session_tables_stay_bounded_under_concurrent_use():
+    sessions = Sessions(limit=4)
+
+    def use_them():
+        for _ in range(50):
+            identifier = sessions.open()
+            sessions.holds(identifier)
+            if len(identifier) % 2:
+                sessions.forget(identifier)
+
+    threads = [threading.Thread(target=use_them) for _ in range(8)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(5)
+        assert not thread.is_alive()
+
+    assert len(sessions.open_until) <= 4
+
+
+def test_idle_attempt_sources_are_removed_globally():
+    clock = Clock()
+    attempts = Attempts(allowed=2, window=10, clock=clock)
+    attempts.wrong("10.0.0.23")
+    clock.now = 2
+    attempts.wrong("10.0.0.24")
+
+    clock.now = 12
+    assert attempts.too_many("10.0.0.25") is False
+
+    assert attempts.wrong_at == {}
+
+
+def test_a_full_attempt_table_refuses_a_new_source_without_evicting_limits():
+    clock = Clock()
+    attempts = Attempts(allowed=2, window=10, clock=clock, limit=2)
+    attempts.wrong("10.0.0.23")
+    attempts.wrong("10.0.0.24")
+
+    assert attempts.too_many("10.0.0.25") is True
+    attempts.wrong("10.0.0.25")
+    assert set(attempts.wrong_at) == {"10.0.0.23", "10.0.0.24"}
+    assert attempts.too_many("10.0.0.23") is False
+    attempts.wrong("10.0.0.23")
+    assert attempts.too_many("10.0.0.23") is True
+
+    clock.now = 11
+    assert attempts.too_many("10.0.0.25") is False
+    assert attempts.wrong_at == {}
+    attempts.wrong("10.0.0.25")
+    assert attempts.too_many("10.0.0.25") is False
+
+
+def test_attempt_tables_stay_bounded_under_concurrent_use():
+    attempts = Attempts(limit=4)
+
+    def use_them(number):
+        for _ in range(50):
+            source = "10.0.0.%d" % (number % 8)
+            attempts.too_many(source)
+            attempts.wrong(source)
+
+    threads = [threading.Thread(target=use_them, args=(number,)) for number in range(8)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(5)
+        assert not thread.is_alive()
+
+    assert len(attempts.wrong_at) <= 4

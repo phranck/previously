@@ -18,7 +18,7 @@ import urllib.request
 import pytest
 
 from conftest import settings_for
-from previously import files, machines, saved, server
+from previously import files, machines, saved, server, setup
 from previously.password import COOKIE, Attempts, Password, Sessions
 
 #: What the machine in these tests has been given. Long enough to be a password
@@ -754,6 +754,37 @@ def test_a_password_that_is_not_one_is_refused(tmp_path, service, value):
 
     assert refused.value.code == 400
     assert server.Handler.password.claimed is False
+
+
+@pytest.mark.parametrize("content", ["", "not a hash"])
+def test_an_unusable_password_file_does_not_open_claiming(tmp_path, service, content):
+    server.Handler.password.path.write_text(content)
+
+    with pytest.raises(urllib.error.HTTPError) as refused:
+        claim(service, "a replacement password")
+
+    assert refused.value.code == 503
+    assert server.Handler.password.path.read_text() == content
+
+
+def test_a_malformed_password_file_cannot_be_replaced_with_session(tmp_path, service):
+    server.Handler.password.path.write_text("not a hash")
+    session = server.Handler.sessions.open()
+
+    with pytest.raises(urllib.error.HTTPError) as refused:
+        claim(service, "a replacement password", session=session)
+
+    assert refused.value.code == 503
+    assert server.Handler.password.path.read_text() == "not a hash"
+
+
+def test_the_session_route_does_not_call_an_empty_file_unclaimed(tmp_path, service):
+    server.Handler.password.path.write_text("")
+
+    with pytest.raises(urllib.error.HTTPError) as refused:
+        fetch(service + "/api/session")
+
+    assert refused.value.code == 503
 
 
 # -- where a request says it came from ------------------------------------
@@ -1789,8 +1820,8 @@ def test_a_disc_is_a_thing_beside_the_disks(service, tmp_path):
     assert kept["kind"] == "disc"
     assert kept["name"] == "DeveloperTools"
     assert kept["id"] == "DeveloperTools.img"
-    # NeXTSTEP 3.3 has no picture of a CD, so it wears the generic SCSI device.
-    assert kept["icon"] == "scsi"
+    # The compact disc NeXTSTEP 3.3 draws for a CD file system.
+    assert kept["icon"] == "cdrom"
     assert kept["iso"] is False
     # Not in the machine, which is what says it can be put in.
     assert kept["slot"] is None
@@ -2093,6 +2124,69 @@ def test_what_the_helper_is_doing_is_readable_while_it_runs(service, tmp_path):
 
     assert said["step"] == "system"
     assert said["part"]["of"] == 60508875
+
+
+# -- what the shared interface may offer ---------------------------------
+
+
+#: Where the page reads the software catalog, `Software.Keep` in
+#: `interface/app/service.js`, which only the kernel's admin answers.
+SOFTWARE_ROUTE = "/api/software"
+
+#: Where the Config Editor reads the bundled NeXTdimension ROM,
+#: `DIMENSION_ROM` in `interface/app/editor.js`, which only the kernel's admin
+#: answers.
+DIMENSION_ROM_ROUTE = "/api/dimension-rom"
+
+#: The method and the route each capability stands on, as the page uses them:
+#: the Terminal's handshake, the software catalog, the bundled ROM and the
+#: Installer's requests.
+CAPABILITY_ROUTES = {
+    "terminal": ("GET", server.TERMINAL_ROUTE),
+    "software": ("GET", SOFTWARE_ROUTE),
+    "dimension_rom": ("GET", DIMENSION_ROM_ROUTE),
+    "setup": ("POST", server.SETUP_ROUTE),
+}
+
+#: What is sent to a POST route here, so nothing is asked of the helper: a
+#: job it does not know.
+NO_SUCH_JOB = {"do": "no-such-job"}
+
+
+def status_of(request):
+    """@param request - urllib.request.Request, sent as it is.
+    @returns int - The status it was answered with, a refusal's as well."""
+    try:
+        with urllib.request.urlopen(request, timeout=5) as answer:
+            return answer.status
+    except urllib.error.HTTPError as refused:
+        return refused.code
+
+
+def test_the_status_and_the_setup_say_what_this_service_offers(service):
+    """The page offers the Terminal, the software catalog, the bundled ROM and
+    the Installer's requests by what these say. This service answers the
+    Terminal and the Installer on every machine it runs on, and has neither the
+    catalog nor the ROM."""
+    for route in ("/api/status", server.SETUP_ROUTE):
+        _, _, body = fetch(service + route)
+
+        assert json.loads(body)["capabilities"] == {
+            "terminal": True, "software": False, "dimension_rom": False,
+            "setup": list(setup.JOBS)}
+
+
+def test_every_capability_offered_is_a_route_that_answers(service, tmp_path):
+    """So what the page is told is what the routes do rather than what
+    somebody wrote down beside them."""
+    assert set(CAPABILITY_ROUTES) == set(server.CAPABILITIES)
+    for name, (method, route) in CAPABILITY_ROUTES.items():
+        body = json.dumps(NO_SUCH_JOB).encode("utf-8") if method == "POST" else None
+        request = urllib.request.Request(service + route, data=body, method=method)
+        sign(request)
+
+        assert (status_of(request) != 404) is bool(server.CAPABILITIES[name]), name
+    assert not (tmp_path / "setup").exists(), "a capability's check asked the helper for something"
 
 
 # -- this tool replacing itself -------------------------------------------

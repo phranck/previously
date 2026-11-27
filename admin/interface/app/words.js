@@ -27,9 +27,9 @@ const Art = {
   Installer: "Installer",
   Picture: "tiff",
   Disk: "winchester",
-  /* NeXTSTEP 3.3 has no picture of a CD, so a disc wears the generic SCSI
-     device, which is what a CD-ROM on the bus is. */
-  Disc: "scsi",
+  /* The compact disc NeXTSTEP 3.3 draws for a CD, out of its CD file
+     system's bundle. */
+  Disc: "cdrom",
 };
 
 /** Which picture a machine wears, by the case the service says it comes in.
@@ -73,12 +73,19 @@ function say(told) {
     return t(key, { ...values, free: sized(told.free), needed: sized(told.needed),
                     back: sized(told.back) });
   }
+  if (told.reason === "download.no-room") {
+    return t(key, { ...values, size: sized(told.size), free: sized(told.free) });
+  }
+  if (told.reason === "download.wrong-size") {
+    return t(key, { ...values, size: sized(told.size), got: sized(told.got) });
+  }
   if (told.reason === "board.on-its-way") return t(`${key}.${told.action}`, values);
   /* What the Pi was asked to do, which is five different things and therefore
      five sentences: one for all of them would say nothing about any. */
   if (told.reason === "setup.asked") return t(`${key}.${told.job}`, values);
   if (told.reason === "guest.still-shutting-down") return t(key, values, told.seconds);
-  if (told.reason === "machine.running" || told.reason === "disk.booting"
+  if (told.reason === "machine.running" || told.reason === "machine.set-for-next-start"
+      || told.reason === "disk.booting"
       || told.reason === "disc.inserted" || told.reason === "disc.ejected") {
     return t(key, values, told.lines);
   }
@@ -287,8 +294,8 @@ function costOf(emulator) {
  * A figure with two places after the point, written the way the language
  * being read writes one.
  * @param {number} value
- * @returns {string} Two places, which is how the kernel writes a load average
- *   and how every tool that shows one has shown it.
+ * @returns {string} Two places, which is how Activity Monitor writes the load
+ *   and how every tool that shows a load has shown it.
  */
 function decimal(value) {
   return new Intl.NumberFormat(currentLocale(),
@@ -368,12 +375,13 @@ const RELEASE_IN = /^\d+(?:\.\d+)*/;
  *   expected is still better on the screen than nothing.
  *
  * The build is dropped here rather than at the service, which goes on reporting
- * it: apt orders packages by it, and `dpkg-query -W previously` on the Pi is
- * where somebody reads it when they need it. What it buys on a screen is
- * nothing, and it costs the whole line.
+ * it. Under the Linux service apt orders packages by it, and
+ * `dpkg-query -W previously` on the Pi is where somebody reads it when they
+ * need it. What it buys on a screen is nothing, and it costs the whole line.
  *
- * Only for versions of this tool. The emulator's is Debian's, and `4.3-0wmlive1`
- * cut down to `4.3` would name a version that does not exist.
+ * Only for versions of this tool. The emulator's, under the Linux service, is
+ * Debian's, and `4.3-0wmlive1` cut down to `4.3` would name a version that
+ * does not exist.
  */
 function released(version) {
   if (!version) return NOTHING;

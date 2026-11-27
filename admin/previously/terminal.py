@@ -21,10 +21,13 @@ a second one would be a second shell nobody is watching.
 """
 
 import fcntl
+import json
 import os
 import pty
 import re
+import select
 import signal
+import socket
 import struct
 import termios
 import threading
@@ -80,12 +83,263 @@ GOODBYE_SECONDS = 2
 MOUTHFUL = 4096
 
 
+#: The helper's startup handshake over its socketpair.
+HELPER_READY = b"R"
+
+#: The bytes in one descriptor passed with SCM_RIGHTS.
+DESCRIPTOR_BYTES = struct.calcsize("i")
+
+#: The largest decimal process identity the helper's answer needs.
+ANSWER_BYTES = 32
+
+#: How often the helper checks whether shell children need reaping.
+HELPER_POLL_SECONDS = 0.05
+
+#: The helper may first ask a shell to leave and then make it leave.
+HELPER_GOODBYE_SECONDS = 2 * GOODBYE_SECONDS
+
+
+class Helper:
+    """A single-threaded process that creates terminals for the server.
+
+    Construct it before the first server or background thread. There is no
+    restart after that point, because replacing the helper would then fork a
+    threaded server and recreate the lock risk this class removes.
+    """
+
+    def __init__(self):
+        """Forks the helper and waits for its local channel to become ready.
+
+        @raises OSError where the socketpair, fork or handshake fails. No
+          server thread exists yet, so the child can safely run Python.
+        """
+        parent, child = socket.socketpair()
+        try:
+            pid = os.fork()
+        except BaseException:
+            parent.close()
+            child.close()
+            raise
+        if pid == 0:
+            try:
+                parent.close()
+                _help(child)
+            finally:
+                os._exit(0)
+        child.close()
+        self._attach(pid, parent)
+
+    def _attach(self, pid, connection):
+        """Takes over a helper that has started and waits until it is ready.
+
+        @param pid - The helper's process id, which `close()` reaps.
+        @param connection - This side of the helper's socketpair, which this
+          object owns from here on and closes in `close()`.
+        @raises OSError where the helper does not answer with HELPER_READY,
+          after it has been closed and reaped.
+        """
+        self.lock = threading.Lock()
+        self.pid = pid
+        self.connection = connection
+        try:
+            if connection.recv(1) != HELPER_READY:
+                raise OSError("terminal helper did not become ready")
+        except BaseException:
+            self.close()
+            raise
+
+    def __enter__(self):
+        """@returns Helper - This one, for deterministic service shutdown."""
+        return self
+
+    def __exit__(self, *unused):
+        """Closes the channel and reaps the helper."""
+        self.close()
+
+    def create(self, command, argv, environment):
+        """Creates one shell and returns its PID and terminal master.
+
+        @param command - The existing SSH client or test shell to exec.
+        @param argv - Its argument list, already decided by Session.
+        @param environment - Its environment, including TERM.
+        @returns tuple of (PID, descriptor). The caller owns the descriptor.
+        @raises OSError where this helper is closed, has gone, or cannot create
+          or return the terminal. No replacement helper is started here.
+        """
+        with self.lock:
+            if self.connection is None:
+                raise OSError("terminal helper is closed")
+            request = json.dumps({"command": command, "argv": argv,
+                                  "environment": environment}).encode("ascii") + b"\n"
+            self.connection.sendall(request)
+            answer, ancillary, flags, _ = self.connection.recvmsg(
+                ANSWER_BYTES, socket.CMSG_SPACE(DESCRIPTOR_BYTES))
+            descriptors = [struct.unpack("i", data[:DESCRIPTOR_BYTES])[0]
+                           for level, kind, data in ancillary
+                           if level == socket.SOL_SOCKET and kind == socket.SCM_RIGHTS]
+            try:
+                pid = int(answer)
+            except ValueError as error:
+                pid = 0
+                if not descriptors:
+                    raise OSError("invalid terminal helper response") from error
+            if (flags & (socket.MSG_TRUNC | socket.MSG_CTRUNC) or pid <= 0
+                    or len(descriptors) != 1):
+                for descriptor in descriptors:
+                    os.close(descriptor)
+                raise OSError("terminal helper could not create a shell")
+            return pid, descriptors[0]
+
+    def close(self):
+        """Ends remaining shells, closes the channel and reaps the helper.
+
+        Twice is once. Creation and close share a lock, so no request can still
+        be using the channel while it is shut down.
+        """
+        with self.lock:
+            connection = self.connection
+            self.connection = None
+        if connection is not None:
+            try:
+                connection.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+            connection.close()
+        if self.pid is not None:
+            self._wait_for_helper()
+            self.pid = None
+
+    def _wait_for_helper(self):
+        """Waits for the helper, killing it only if its own cleanup gets stuck."""
+        until = time.monotonic() + HELPER_GOODBYE_SECONDS
+        while time.monotonic() < until:
+            try:
+                reaped, _ = os.waitpid(self.pid, os.WNOHANG)
+            except ChildProcessError:
+                return
+            if reaped:
+                return
+            time.sleep(HELPER_POLL_SECONDS)
+        try:
+            os.kill(self.pid, signal.SIGKILL)
+        except OSError:
+            pass
+        try:
+            os.waitpid(self.pid, 0)
+        except (ChildProcessError, OSError):
+            pass
+
+
+def _help(connection):
+    """Serves terminal requests in the single-threaded helper process.
+
+    Polling rather than a SIGCHLD handler means a shell cannot be reaped in
+    the interval between pty.fork() and adding its PID to `children`.
+    """
+    children = set()
+    try:
+        connection.sendall(HELPER_READY)
+        with connection.makefile("rb", buffering=0) as requests:
+            while True:
+                _reap(children)
+                if not select.select([requests], [], [], HELPER_POLL_SECONDS)[0]:
+                    continue
+                request = requests.readline()
+                if not request:
+                    break
+                _answer(connection, request, children)
+    finally:
+        _stop(children)
+        connection.close()
+
+
+def _answer(connection, request, children):
+    """Creates one requested shell and passes its master back over the socket."""
+    descriptor = None
+    try:
+        said = json.loads(request)
+        pid, descriptor = pty.fork()
+        if pid == 0:
+            try:
+                os.execve(said["command"], said["argv"], said["environment"])
+            except BaseException:
+                # The child must never unwind into a second copy of the helper.
+                os._exit(1)
+        children.add(pid)
+        connection.sendmsg([str(pid).encode("ascii")],
+                           [(socket.SOL_SOCKET, socket.SCM_RIGHTS,
+                             struct.pack("i", descriptor))])
+    except (KeyError, TypeError, ValueError, OSError):
+        connection.sendmsg([b"0"])
+    finally:
+        if descriptor is not None:
+            # Only the server keeps a master. Otherwise the shell's exit would
+            # never appear as EOF on the terminal.
+            os.close(descriptor)
+
+
+def _reap(children):
+    """Reaps every shell that has ended and removes it from the live set."""
+    while True:
+        try:
+            pid, _ = os.waitpid(-1, os.WNOHANG)
+        except ChildProcessError:
+            return
+        if pid == 0:
+            return
+        children.discard(pid)
+
+
+def _signal_group(pid, which):
+    """Sends one signal to a shell's whole process group, if it still exists.
+
+    @param pid - The shell's process id, which is also its group's: the child
+      of `pty.fork()` makes itself a session and group leader with `setsid()`.
+    @param which - The signal.
+
+    The group is named by the shell's own id rather than asked of the system,
+    because a child that has not reached `setsid()` yet is still in the
+    helper's group, which is the service's, and in a test run that of pytest
+    and everything that started it. Until then that group of the shell's does
+    not exist, and the signal goes to the shell's process alone, which has no
+    children before its `exec`.
+    """
+    try:
+        os.killpg(pid, which)
+    except ProcessLookupError:
+        try:
+            os.kill(pid, which)
+        except OSError:
+            pass
+    except OSError:
+        pass
+
+
+def _stop(children):
+    """Ends and reaps every shell the helper still owns."""
+    for pid in tuple(children):
+        _signal_group(pid, signal.SIGHUP)
+    until = time.monotonic() + GOODBYE_SECONDS
+    while children and time.monotonic() < until:
+        _reap(children)
+        if children:
+            time.sleep(HELPER_POLL_SECONDS)
+    for pid in tuple(children):
+        _signal_group(pid, signal.SIGKILL)
+    for pid in tuple(children):
+        try:
+            os.waitpid(pid, 0)
+        except ChildProcessError:
+            pass
+        children.discard(pid)
+
+
 class Session:
     """One shell on one pseudo terminal."""
 
     def __init__(self, rows=24, columns=80, login=None, shell=None,
-                 environment=None):
-        """Starts the login and keeps the terminal's end of it.
+                 environment=None, *, helper):
+        """Starts the login through the prefork helper and keeps its terminal.
 
         @param rows - How tall the browser's terminal is.
         @param columns - How wide.
@@ -95,19 +349,14 @@ class Session:
           terminal without a login.
         @param environment - What it runs with, for tests. The service's own
           by default, with TERM set to what the browser draws.
+        @param helper - The Helper created before the server's first thread.
 
-        Everything the child will need is decided here, before the fork, so
-        that the child does one thing and that thing is exec. Python warns
-        that forking a process which has threads can leave the child waiting
-        on a lock another thread held, and this service has threads: it
-        answers each request in one. The window is what makes that likely or
-        not, and there is nothing in this child's window but the exec itself.
+        The helper alone calls pty.fork(), in its own single-threaded process.
+        Its child immediately execs. The server only chooses the command and
+        receives the master descriptor and PID, so no request thread forks.
 
-        `pty.fork` rather than a subprocess, because it gives the shell a
-        session and a controlling terminal, and without those Ctrl+C is a
-        character rather than an interruption. Where that window ever turns
-        out to be too much, the answer is a small process forked before the
-        first thread exists, which hands out terminals over a socket.
+        The PTY gives the shell a session and a controlling terminal. Without
+        those, Ctrl+C would be a character rather than an interruption.
         """
         self.rows = rows
         self.columns = columns
@@ -122,15 +371,7 @@ class Session:
         values = dict(environment or os.environ, TERM=TERM)
 
         self.ended = False
-        self.pid, self.descriptor = pty.fork()
-        if self.pid == 0:
-            try:
-                os.execve(command, argv, values)
-            except BaseException:
-                # Anything that goes wrong has to end the child here. An
-                # exception would unwind into a second copy of the server,
-                # holding the same socket.
-                os._exit(1)
+        self.pid, self.descriptor = helper.create(command, argv, values)
         self.resize(rows, columns)
 
     def read(self):
@@ -213,27 +454,23 @@ class Session:
 
     def _signal(self, which):
         """Sends one signal to the shell's whole group."""
-        try:
-            os.killpg(os.getpgid(self.pid), which)
-        except OSError:
-            pass
+        _signal_group(self.pid, which)
 
     def _gone(self, seconds):
-        """Waits for the shell to be reaped.
+        """Waits for the helper to reap the shell.
 
-        @returns bool, whether it has gone by then. Waiting in slices rather
-          than blocking, because a shell that will not leave must not take the
-          thread with it.
+        @returns bool, whether it has gone by then. The shell is the helper's
+          child rather than the server's, so waitpid cannot answer here. Signal
+          zero still finds a zombie until the helper reaps it. Waiting in slices
+          keeps a shell that will not leave from taking the thread with it.
         """
         until = time.monotonic() + seconds
         while time.monotonic() < until:
             try:
-                reaped, _ = os.waitpid(self.pid, os.WNOHANG)
-            except ChildProcessError:
+                os.kill(self.pid, 0)
+            except OSError:
                 return True
-            if reaped:
-                return True
-            time.sleep(0.05)
+            time.sleep(HELPER_POLL_SECONDS)
         return False
 
 
@@ -315,13 +552,15 @@ def is_a_login_name(name):
     return isinstance(name, str) and bool(LOGIN_NAME.match(name))
 
 
-def open_for(connection, waiting=FIRST_WORD_SECONDS):
+def open_for(connection, helper, waiting=FIRST_WORD_SECONDS):
     """Waits for a browser to say who is logging in, and starts that login.
 
     @param connection - A websocket.Connection.
+    @param helper - The Helper created before the server's first thread.
     @param waiting - How long to wait for the first word, in seconds. The
       caller is expected to have put a timeout on the socket itself.
-    @returns Session, or None where nothing usable was said.
+    @returns Session, or None where nothing usable was said or the helper
+      cannot create a terminal. A dead or closed helper is never restarted.
 
     The first thing a browser sends is a text frame carrying the name and how
     large its terminal is, so the login starts at the size it will be read at
@@ -343,6 +582,6 @@ def open_for(connection, waiting=FIRST_WORD_SECONDS):
     if not (isinstance(size, list) and len(size) == 2):
         size = [24, 80]
     try:
-        return Session(rows=size[0], columns=size[1], login=login)
+        return Session(rows=size[0], columns=size[1], login=login, helper=helper)
     except (ValueError, OSError):
         return None

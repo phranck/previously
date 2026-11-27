@@ -2,7 +2,8 @@
 
 import { t } from "../strings.js";
 import { bootFromDisk } from "./disks.js";
-import { Install, askTheInstaller, chosenSystem, setupState } from "./installer.js";
+import { SetupJob } from "./capabilities.js";
+import { askTheInstaller, chosenSystem, setupState } from "./installer.js";
 import { askPanel } from "./panels.js";
 import { Art, sized } from "./words.js";
 
@@ -32,7 +33,7 @@ async function installTheEmulator() {
     icon: Art.Installer,
     confirm: t("button.install"),
   });
-  if (agreed) askTheInstaller(Install.Emulator, system?.identifier);
+  if (agreed) askTheInstaller(SetupJob.Emulator, system?.identifier);
 }
 
 /**
@@ -57,7 +58,7 @@ async function updateTheEmulator() {
     icon: Art.Installer,
     confirm: t("button.update"),
   });
-  if (agreed) askTheInstaller(Install.Newest);
+  if (agreed) askTheInstaller(SetupJob.Newest);
 }
 
 /** Asks before the emulator goes, and takes it away if so. */
@@ -68,7 +69,7 @@ async function removeTheEmulator() {
     icon: Art.Installer,
     confirm: t("button.remove"),
   });
-  if (agreed) askTheInstaller(Install.Away);
+  if (agreed) askTheInstaller(SetupJob.Away);
 }
 
 /**
@@ -105,7 +106,7 @@ async function fetchTheSystem() {
     confirm: t("button.fetch"),
     dangerous: false,
   });
-  if (agreed) askTheInstaller(Install.Fetch, system.identifier);
+  if (agreed) askTheInstaller(SetupJob.Fetch, system.identifier);
 }
 
 /** Asks before a system's disk goes, and takes it away if so. */
@@ -120,7 +121,7 @@ async function forgetTheSystem() {
     icon: Art.Installer,
     confirm: t("button.remove"),
   });
-  if (agreed) askTheInstaller(Install.Forget, system.identifier);
+  if (agreed) askTheInstaller(SetupJob.Forget, system.identifier);
 }
 
 /**

@@ -6,7 +6,7 @@ import { NxChart, NxLeds } from "../nextstep.js";
 import { t } from "../strings.js";
 import { byId, show, targetName, theWindow } from "./page.js";
 import { modelOf, showBoard } from "./pi.js";
-import { NOTHING, costOf, decimal, memoryInUse } from "./words.js";
+import { NOTHING, costOf, decimal, memoryInUse, say } from "./words.js";
 
 /** @typedef {import("../answers.js").ActivityAnswer} ActivityAnswer */
 
@@ -16,6 +16,27 @@ import { NOTHING, costOf, decimal, memoryInUse } from "./words.js";
  *  reading would cost the service more than the readings themselves. */
 const STREAM = "/api/activity/stream";
 
+/**
+ * Reads why the service refused a stream. A successful diagnostic request is
+ * canceled at once, so it does not hold a stream open of its own.
+ * @returns {Promise<string | null>} The reason, or null where there is none.
+ */
+async function readTheStreamRefusal() {
+  try {
+    const answer = await fetch(STREAM);
+    if (answer.ok) {
+      try { await answer.body?.cancel(); } catch { /* The stream is already gone. */ }
+      return null;
+    }
+    const body = await answer.json();
+    const reason = typeof body?.reason === "string" ? body.reason : body?.error;
+    if (reason === "too many streams") return "stream.too-many";
+    return typeof reason === "string" && reason ? reason : null;
+  } catch {
+    return null;
+  }
+}
+
 /** How long to wait before opening the stream again where the service closed
  *  it for good, such as one that refused it for having too many open. A stream
  *  that only broke is opened again by the browser itself. */
@@ -24,9 +45,10 @@ const AGAIN_MS = 5000;
 /** Which window this is, as the markup and the Apps folder name it. */
 const ACTIVITY = "activity";
 
-/** How often the load chart takes a column: as often as the kernel works the
- *  load averages out again, which is every five seconds. A column per reading
- *  would draw ten of the same in a row. */
+/** How often the load chart takes a column: as often as the service samples
+ *  the load, which is every five seconds, `LOAD_SAMPLE_SECONDS` in
+ *  `activity.py` and `kLoadSampleSeconds` in the kernel's admin. A column per
+ *  reading would draw ten of the same in a row. */
 const LOAD_EVERY_MS = 5000;
 
 /** Where the load turns orange, as a share of the cores. Above all of them it
@@ -90,8 +112,10 @@ function openTheStream() {
     lastReading = { ...lastReading, cores };
     drawActivity(lastReading);
   });
-  opened.addEventListener("error", () => {
+  opened.addEventListener("error", async () => {
     drawActivity(null);
+    const reason = await readTheStreamRefusal();
+    if (stream === opened && reason) drawActivity(null, /** @type {import("../answers.js").Said} */ ({ reason }));
     if (opened.readyState !== EventSource.CLOSED || stream !== opened) return;
     stream = null;
     setTimeout(openTheStream, AGAIN_MS);
@@ -116,15 +140,18 @@ function redrawActivity() {
  * @param {ActivityAnswer | null} activity - The reading, or null where the
  *   service is not answering. Every figure inside it may be null as well, and
  *   a figure that is null is drawn as nothing rather than as zero.
+ * @param {import("../answers.js").Said | null} [refusal] - Why the service refused the
+ *   stream, where it named a reason. Its sentence replaces the generic
+ *   no-contact note.
  */
-function drawActivity(activity) {
-  show("activity-note", activity ? "" : t("note.no-service"));
+function drawActivity(activity, refusal = null) {
+  show("activity-note", refusal ? say(refusal) : activity ? "" : t("note.no-service"));
   show("activity-model", modelOf(activity));
   showBoard("activity-board", activity);
 
   /* One bar per core the service reports. The very first reading has no
      figures yet, since each one is a difference between two samples, and
-     the load averages already say how many cores there are, so the bars are
+     the load already says how many cores there are, so the bars are
      there from the first moment and light up with the next reading. */
   const meters = drawTheCores(activity?.cores?.length ?? activity?.load?.cores);
   for (const [index, meter] of meters.entries()) {
@@ -238,7 +265,9 @@ function drawTheCores(count) {
 
   return [...cores.children].flatMap((row, index) => {
     const label = row.querySelector("label");
-    if (label) label.textContent = t("activity.core", { number: index + 1 });
+    /* Counted from 0, as the kernel and the documentation count them: the
+       emulator runs on core 1 and a NeXTdimension's i860 on core 2. */
+    if (label) label.textContent = t("activity.core", { number: index });
     const meter = row.querySelector("nx-leds");
     return meter ? [meter] : [];
   });

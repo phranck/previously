@@ -1,7 +1,13 @@
-/* The Terminal window and the shell session behind it. */
+/* The Terminal window and the shell session behind it.
+ *
+ * Only where the backend says it has a terminal (`capabilities.js`). Where it
+ * has none, the window that comes back open shows a line saying so instead of
+ * the login prompt, and no socket is ever opened.
+ */
 
 import { t } from "../strings.js";
 import { NxTerminal } from "../terminal.js";
+import { Capability, capabilitiesKnown, offers, whenCapabilitiesChange } from "./capabilities.js";
 import { byId, theWindow } from "./page.js";
 import { TERMINAL } from "./service.js";
 
@@ -34,6 +40,38 @@ function askAtTheTerminal(complaint) {
   if (complaint) view.write("\r\n" + complaint + "\r\n");
   view.write("\r\n" + t("terminal.login"));
   view.focus();
+}
+
+/**
+ * Puts up what an open window shows before anybody has typed, on a view
+ * emptied first.
+ *
+ * The login prompt where the backend has a terminal, a line saying it has
+ * none where it does not, and nothing while it has not said yet, because the
+ * first status says it a moment later and this is asked again then.
+ */
+function greet() {
+  const view = byId("session", NxTerminal);
+  view.clear();
+  typedAtThePrompt = null;
+  if (offers(Capability.Terminal)) return askAtTheTerminal();
+  if (capabilitiesKnown()) view.write(t("terminal.unsupported"));
+}
+
+/**
+ * Answers a change in whether the backend has a terminal, for a window that
+ * is open.
+ *
+ * One that has lost it ends what is running and says so. One that has gained
+ * it puts the prompt up, unless the prompt or a session is there already.
+ */
+function followTheCapability() {
+  if (theWindow("terminal")?.hidden !== false) return;
+  if (!offers(Capability.Terminal)) {
+    closeShell();
+    return greet();
+  }
+  if (shell === null && typedAtThePrompt === null) greet();
 }
 
 /**
@@ -77,11 +115,12 @@ function typeAtThePrompt(data) {
  *
  * The name and the size go as the first thing said, so the login starts at
  * the size it will be read at rather than at one it is corrected from a
- * moment later.
+ * moment later. Nothing is opened where the backend has no terminal, so no
+ * request reaches a route it does not have.
  */
 function openShell(login) {
   const view = byId("session", NxTerminal);
-  if (shell) return;
+  if (shell || !offers(Capability.Terminal)) return;
 
   const where = location.origin.replace(/^http/, "ws") + TERMINAL;
   const opening = new WebSocket(where, ["previously"]);
@@ -138,11 +177,9 @@ function wireTerminal() {
   if (!window_) return;
 
   /* Opening the window is not opening a session. The login is. */
-  window_.addEventListener("nx-open", () => {
-    view.clear();
-    askAtTheTerminal();
-  });
+  window_.addEventListener("nx-open", greet);
   window_.addEventListener("nx-close", closeShell);
+  whenCapabilitiesChange(followTheCapability);
 
   view.addEventListener("nx-typed", (event) => {
     if (typedAtThePrompt !== null) return typeAtThePrompt(event.detail.data);
@@ -160,8 +197,9 @@ function wireTerminal() {
   /* A window that was open when the page was last left comes back open, and
      nothing opened it, so nothing said so. What it comes back to is the
      prompt: a session does not survive a reload and must not look as though
-     it did. */
-  if (!window_.hidden) askAtTheTerminal();
+     it did. Before the first status that is nothing yet, and the prompt or
+     the line saying there is no terminal follows once the status is in. */
+  if (!window_.hidden) greet();
 }
 
 export {

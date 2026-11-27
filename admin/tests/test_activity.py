@@ -21,14 +21,13 @@ def forget():
     activity.forget()
 
 
-def proc(monkeypatch, tmp_path, cores, loadavg="0.50 0.40 0.30 1/200 1234\n"):
+def proc(monkeypatch, tmp_path, cores):
     """A `/proc` of this test's own.
 
     @param monkeypatch - What points the module at it, so the real one is back
       the moment the test ends.
     @param tmp_path - Where to build it.
     @param cores - One (busy, idle) pair per core, in ticks.
-    @param loadavg - What `/proc/loadavg` says.
     @returns The directory.
     """
     stat = ["cpu  0 0 0 0 0 0 0 0 0 0"]
@@ -37,10 +36,8 @@ def proc(monkeypatch, tmp_path, cores, loadavg="0.50 0.40 0.30 1/200 1234\n"):
         stat.append("cpu%d %d 0 0 %d 0 0 0 0 0"
                     % (number, busy, idle))
     (tmp_path / "stat").write_text("\n".join(stat) + "\n", encoding="utf-8")
-    (tmp_path / "loadavg").write_text(loadavg, encoding="utf-8")
 
     monkeypatch.setattr(activity, "STAT", tmp_path / "stat")
-    monkeypatch.setattr(activity, "LOADAVG", tmp_path / "loadavg")
     monkeypatch.setattr(activity, "PROCESSES", tmp_path)
     return tmp_path
 
@@ -164,22 +161,57 @@ def test_a_proc_that_cannot_be_read_answers_nothing(monkeypatch, tmp_path):
     assert activity.readings()["cores"] is None
 
 
-def test_the_load_averages_come_with_what_they_are_read_against(monkeypatch, tmp_path):
-    """4.0 is a machine working flat out on four cores and one four times
-    oversubscribed on one, so the count travels with the figures."""
-    proc(monkeypatch, tmp_path, [(0, 1)], loadavg="1.25 0.75 0.50 2/300 900\n")
+#: How many ticks one sample of the load covers in these tests, which is the
+#: same for every core: a fully busy core spends all of them busy.
+TICKS_PER_SAMPLE = 500
+
+
+def busy_for(monkeypatch, tmp_path, seconds, busy_cores, cores=4):
+    """Samples the load every LOAD_SAMPLE_SECONDS for a while, out of a
+    `/proc/stat` of this test's own in which some cores are fully busy.
+
+    @param seconds - How long, in seconds, as a multiple of the sample.
+    @param busy_cores - How many of the cores are busy all of the time.
+    @param cores - How many cores the board has.
+    """
+    samples = int(seconds / activity.LOAD_SAMPLE_SECONDS)
+    for sample in range(samples + 1):
+        ticks = sample * TICKS_PER_SAMPLE
+        proc(monkeypatch, tmp_path,
+             [(ticks, 0) if core < busy_cores else (0, ticks) for core in range(cores)])
+        activity.sample_the_load(sample * activity.LOAD_SAMPLE_SECONDS)
+
+
+def test_one_core_fully_busy_reads_about_one(monkeypatch, tmp_path):
+    """The figure is the cores' busy shares added up, as the kernel's admin
+    reports it, so the emulator keeping one core of four busy reads about 1.0
+    rather than a quarter."""
+    busy_for(monkeypatch, tmp_path, 15 * 60, busy_cores=1)
 
     load = activity.readings()["load"]
 
-    assert load["one"] == 1.25
-    assert load["five"] == 0.75
-    assert load["fifteen"] == 0.50
-    assert load["cores"] >= 1
+    assert load["one"] == pytest.approx(1.0, abs=0.01)
+    assert load["cores"] == 4
 
 
-def test_a_loadavg_that_is_not_there_is_not_invented(monkeypatch, tmp_path):
+def test_the_three_figures_follow_a_change_at_their_own_pace(monkeypatch, tmp_path):
+    """A minute of one busy core is the one-minute figure's own time constant,
+    so it reads 1 - 1/e of it, and the slower two read less."""
+    busy_for(monkeypatch, tmp_path, 60, busy_cores=1)
+
+    load = activity.readings()["load"]
+
+    assert load["one"] == pytest.approx(0.632, abs=0.001)
+    assert load["five"] == pytest.approx(0.181, abs=0.001)
+    assert load["fifteen"] == pytest.approx(0.064, abs=0.001)
+
+
+def test_the_load_is_nothing_before_the_cores_were_read(monkeypatch, tmp_path):
+    """No sample, no figure. Zero would say the board is idle, which nobody
+    has looked at yet."""
     proc(monkeypatch, tmp_path, [(0, 1)])
-    monkeypatch.setattr(activity, "LOADAVG", tmp_path / "gone")
+    monkeypatch.setattr(activity, "STAT", tmp_path / "gone")
+    activity.sample_the_load(0)
 
     assert activity.readings()["load"] is None
 
@@ -247,7 +279,6 @@ def test_every_reading_is_answered_even_where_none_can_be_had(monkeypatch, tmp_p
     Raspberry Pi window does."""
     proc(monkeypatch, tmp_path, [])
     monkeypatch.setattr(activity, "STAT", tmp_path / "gone")
-    monkeypatch.setattr(activity, "LOADAVG", tmp_path / "gone")
 
     assert set(activity.readings()) == {"model", "board", "cores", "load", "memory", "emulator"}
 

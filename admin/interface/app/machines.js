@@ -1,6 +1,6 @@
 /* Changing which machine this is, which disk it boots and what is in its drive. */
 
-import { closestTo } from "../nextstep.js";
+import { NxDock, closestTo } from "../nextstep.js";
 import { t, writeWords } from "../strings.js";
 import { backUpTheDisk, bootFromDisk, putTheCopyBack, useTheDisc } from "./disks.js";
 import { editConfiguration } from "./editor.js";
@@ -8,9 +8,11 @@ import { byId, menuEntry, show, targetName, theMenu, theWindow } from "./page.js
 import { askPanel, askPanelFor, linesOf } from "./panels.js";
 import { openPictureMenu } from "./preview.js";
 import { Saved, tell } from "./service.js";
+import { canDownload, downloadTheEntry } from "./software.js";
 import { endOperation, lastStatus, refresh, setBusy } from "./status.js";
 import { Needs, allowed, may } from "./system.js";
-import { catalogue, drawMachines, find, goTo, keepOnShelf, open, root, visitFromTheShelf } from "./viewer.js";
+import { catalogue, drawMachines, find, goTo, keepOnShelf, offerTheShelf, open, root,
+         visitFromTheShelf } from "./viewer.js";
 import { Art, EDITOR, NOTHING, changedLine, chipsOf, cpuOf, fitted, machineArt, say, screenOf, writtenLine } from "./words.js";
 
 /** @typedef {import("../answers.js").MachineEntry} MachineEntry */
@@ -210,15 +212,19 @@ function notYet(name) {
 }
 
 /**
- * Opens the context menu for whatever was clicked.
+ * Opens the context menu for whatever was clicked, or for the thing the
+ * keyboard is on where the context menu key asked for it.
  * @param {Element} thing - What was clicked.
  * @param {number} x - Where the pointer was.
  * @param {number} y
- * @returns {boolean} Whether there was anything to offer.
+ * @returns {boolean} Whether this menu was the one for it. A picture that
+ *   is not on the shelf has a menu of its own (`openPictureMenu()`).
  *
- * A machine gets the whole menu. Anything else gets one entry, and only where
- * it lies on the shelf: a folder is opened by double clicking it, so a menu of
- * entries that all refuse would be worse than none.
+ * A machine gets the whole menu. A disk, a copy, a disc and a CD image of the
+ * software catalog get the entries that are about them. Everything gets the
+ * entry for the shelf, and an application the one for the dock, so the menu
+ * offers what carrying the thing onto the shelf, into the dock or into the
+ * Config Editor does, which is the keyboard's way to all three.
  */
 function openMachineMenu(thing, x, y) {
   const where = thing.getAttribute("value") ?? "";
@@ -228,9 +234,14 @@ function openMachineMenu(thing, x, y) {
   const found = find(root, where);
   const disk = found?.kind === "disk" ? found : null;
   const copy = found?.kind === "backup" ? found : null;
-  const disc = found?.kind === "disc" ? found : null;
+  const software = found?.kind === "software" ? found : null;
+  /* A CD image of the catalog that has been downloaded stands in Discs, and
+     offers there what a disc offers, so its entry here offers the same. */
+  const downloaded = software?.disc ? find(root, software.disc) : null;
+  const disc = found?.kind === "disc" ? found
+    : downloaded?.kind === "disc" ? downloaded : null;
   const onShelf = Boolean(thing.closest(".keep"));
-  if (!machine && !disk && !copy && !disc && !onShelf) return false;
+  if (!found || (found.kind === "picture" && !onShelf)) return false;
 
   const menu = theMenu("machine-menu");
   if (!menu) return false;
@@ -246,6 +257,8 @@ function openMachineMenu(thing, x, y) {
   const backup = menuEntry(menu, "backup");
   const restore = menuEntry(menu, "restore");
   const media = menuEntry(menu, "disc");
+  const download = menuEntry(menu, "download");
+  const docking = menuEntry(menu, "dock");
   const shelf = menuEntry(menu, "shelf");
 
   /* Three of the entries are about a machine, so a folder on the shelf shows
@@ -292,22 +305,37 @@ function openMachineMenu(thing, x, y) {
       useTheDisc(disc);
     };
   }
+  /* A CD image of the catalog until it is downloaded, after which the entry
+     above offers it as a disc. Greyed while it may not start, such as while
+     another download runs. */
+  download.hidden = software?.package.kind !== "disc" || Boolean(disc);
+  if (software) {
+    download.toggleAttribute("disabled", !may(Needs.Contact) || !canDownload(software.id));
+    download.onclick = () => {
+      if (download.hasAttribute("disabled")) return;
+      menu.close();
+      downloadTheEntry(software.id, "machine-note");
+    };
+  }
 
   info.onclick = () => {
     menu.close();
     showMachineInfo(where);
   };
 
-  /* The one entry whose wording changes, because it is the same act either
-     way round and two entries for it would both be wrong half the time. The
-     key is written with it, so a change of language finds the wording this
-     entry is actually showing rather than the one the markup started with. */
-  const shelfKey = onShelf ? "menu.unkeep" : "menu.keep";
-  shelf.dataset.t = shelfKey;
-  writeWords(shelf, t(shelfKey));
-  shelf.onclick = () => {
+  offerTheShelf(shelf, menu, thing);
+
+  /* An application joins the dock on the free slot nearest its head, as one
+     let go there does. One already in the dock, or a dock with no slot free
+     on the screen, grays the entry rather than taking it away, so the menu
+     keeps its shape. */
+  const dock = byId("dock", NxDock);
+  docking.hidden = !thing.hasAttribute("dockable");
+  docking.toggleAttribute("disabled", dock.holds(where) || !dock.firstFreeSlot);
+  docking.onclick = () => {
+    if (docking.hasAttribute("disabled")) return;
     menu.close();
-    keepOnShelf(where, !onShelf);
+    dock.askFor(where, dock.firstFreeSlot);
   };
 
   if (machine || disk) {
@@ -355,8 +383,10 @@ function wireMachines() {
      after every change and would leave a second listener behind each time. */
   viewer.addEventListener("click", () => show("machine-note", ""));
 
-  /* A right click anywhere on a machine, rather than on the shelf, so the menu
-     is always about something. */
+  /* A right click on a thing, rather than on the band around it, so the menu
+     is always about something. The context menu key on the thing the
+     keyboard is on raises the same event at its middle (`rightClick()` in
+     the kit), so this answers both. */
   viewer.addEventListener("contextmenu", (event) => {
     const thing = closestTo(event, "nx-thing");
     if (!thing) return;

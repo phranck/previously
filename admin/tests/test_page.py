@@ -34,8 +34,9 @@ BY_NAME = re.compile(
 
 #: What the editor reads off one entry of `offers.kinds`. That group is the one
 #: place a cell takes its label from the service instead of from this page's own
-#: words, because a machine type is named by the emulator.
-FROM_A_KIND = re.compile(r"\bkind\.(\w+)")
+#: words, because a machine type is named by the emulator. A catalog key such
+#: as `software.kind.disc` has a dot in front of `kind` and is not one of these.
+FROM_A_KIND = re.compile(r"(?<!\.)\bkind\.(\w+)")
 
 #: Which subject each of the editor's groups belongs to, and the subjects the
 #: page offers to choose between. The window shows one subject at a time, so the
@@ -266,11 +267,12 @@ def test_the_installer_holds_no_list_of_systems(page):
         assert system.identifier not in page, system.identifier
 
 
-#: What the Installer names as a job, which is one table in the page written
-#: out one entry per line, and marked `const` so the checker reads each value as
-#: the name it is rather than as any string.
+#: What the Installer names as a job, which is one table in the page
+#: (`SetupJob` in `app/capabilities.js`) written out one entry per line, and
+#: marked `const` so the checker reads each value as the name it is rather than
+#: as any string.
 A_JOB = re.compile(
-    r"^const Install = (?:/\*\* @type \{const\} \*/ \()?\{(.*?)^\}\)?;", re.M | re.S)
+    r"^const SetupJob = (?:/\*\* @type \{const\} \*/ \()?\{(.*?)^\}\)?;", re.M | re.S)
 
 
 def test_the_installer_asks_for_jobs_the_service_knows(page):
@@ -295,10 +297,16 @@ def test_the_installer_asks_for_jobs_the_service_knows(page):
 HELD = re.compile(r'\bhold\(\s*"#([^"]+)"')
 
 #: The buttons that read something and change nothing, which the system's state
-#: leaves alone: what a release says about itself can be read in Preview whatever
-#: the machine is doing, and asking GitHub and the archive whether there is
-#: anything newer changes nothing on the machine either.
-READING_BUTTONS = {"pi-notes", "updates-look"}
+#: leaves alone. Release notes can be read in Preview whatever the machine is
+#: doing. Looking for updates changes nothing on the machine, and downloading a
+#: ROM only reads a file that is already on the card. Cancel in the window a
+#: software entry is edited in closes that window and nothing else, and it has
+#: to work whatever the machine is doing, or the window could not be closed.
+#: View Origin, in that window and in the Info window, opens a page elsewhere.
+READING_BUTTONS = {
+    "pi-notes", "updates-look", "editor-dimension-rom-download",
+    "se-cancel", "se-page", "si-page",
+}
 
 
 def test_every_button_that_changes_something_follows_the_system(page, markup):

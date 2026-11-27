@@ -99,3 +99,172 @@ test("with nothing to choose between the button does nothing", () => {
   assert.equal(element.button.disabled, true);
   assert.equal(document.querySelector(".popup-list"), null);
 });
+
+/* --- the keyboard ------------------------------------------------------- */
+
+/**
+ * Presses a key where the keyboard is, as the browser hands it on.
+ * @param {string} key - The key, as `KeyboardEvent.key` names it.
+ */
+function press(key) {
+  document.activeElement.dispatchEvent(
+    new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+}
+
+/**
+ * Opens the list from the keyboard: the button holds it and is pressed, which
+ * a browser reports as a click with no count of pointer presses, for Enter and
+ * Space alike.
+ * @param {any} element - The pop-up.
+ * @returns {string[]} What `nx-pick` carries from now on, each time it is raised.
+ */
+function openWithKeys(element) {
+  const picked = [];
+  element.addEventListener("nx-pick", (event) => picked.push(event.detail.value));
+  element.button.focus();
+  element.button.click();
+  return picked;
+}
+
+/** @returns {string | undefined} The value of the choice holding the keyboard. */
+function focusedChoice() {
+  return document.activeElement?.dataset?.value;
+}
+
+test("the button says it brings up a list, and whether the list is up", () => {
+  const element = popup("1.3.0");
+  assert.equal(element.button.getAttribute("aria-haspopup"), "listbox");
+  assert.equal(element.button.getAttribute("aria-expanded"), "false");
+
+  openWithKeys(element);
+
+  assert.equal(element.button.getAttribute("aria-expanded"), "true");
+  press("Escape");
+});
+
+test("pressing the button brings the list up with the chosen one holding the keyboard", () => {
+  const element = popup("1.3.0");
+
+  openWithKeys(element);
+  const list = document.querySelector(".popup-list");
+  const options = [...list.querySelectorAll("nx-menu-item")];
+
+  assert.equal(list.getAttribute("role"), "listbox");
+  assert.deepEqual(options.map((option) => option.getAttribute("role")), ["option", "option", "option"]);
+  assert.deepEqual(options.map((option) => option.getAttribute("aria-selected")),
+    ["false", "true", "false"]);
+  assert.equal(focusedChoice(), "1.3.0");
+  press("Escape");
+});
+
+test("an arrow on the button brings the list up as well", () => {
+  const element = popup("1.3.1");
+  element.button.focus();
+
+  press("ArrowDown");
+
+  assert.notEqual(document.querySelector(".popup-list"), null);
+  assert.equal(focusedChoice(), "1.3.1");
+  press("Escape");
+});
+
+test("the arrows move through the choices, lighting the one the keyboard is on", () => {
+  const element = popup("1.3.1");
+  openWithKeys(element);
+
+  const visited = [];
+  for (const key of ["ArrowDown", "ArrowDown", "ArrowDown", "ArrowUp", "End", "Home"]) {
+    press(key);
+    visited.push(focusedChoice());
+  }
+  const lit = [...document.querySelectorAll(".popup-list nx-menu-item[lit]")];
+
+  assert.deepEqual(visited, ["1.3.0", "1.2.6", "1.3.1", "1.2.6", "1.2.6", "1.3.1"]);
+  assert.deepEqual(lit.map((item) => item.dataset.value), ["1.3.1"]);
+  press("Escape");
+});
+
+test("Enter picks the choice, once, and gives the keyboard back to the button", () => {
+  const element = popup("1.3.1");
+  const picked = openWithKeys(element);
+
+  press("End");
+  press("Enter");
+
+  assert.deepEqual(picked, ["1.2.6"]);
+  assert.equal(element.value, "1.2.6");
+  assert.equal(element.label.textContent, "1.2.6");
+  assert.equal(document.querySelector(".popup-list"), null);
+  assert.equal(document.activeElement, element.button);
+  assert.equal(element.button.getAttribute("aria-expanded"), "false");
+});
+
+test("Space picks as Enter does", () => {
+  const element = popup("1.3.1");
+  const picked = openWithKeys(element);
+
+  press("ArrowDown");
+  press(" ");
+
+  assert.deepEqual(picked, ["1.3.0"]);
+});
+
+test("Escape and Tab take the list away, change nothing and give the keyboard back", () => {
+  for (const key of ["Escape", "Tab"]) {
+    const element = popup("1.3.1");
+    const picked = openWithKeys(element);
+
+    press("ArrowDown");
+    press(key);
+
+    assert.deepEqual(picked, [], key);
+    assert.equal(element.value, "1.3.1", key);
+    assert.equal(document.querySelector(".popup-list"), null, key);
+    assert.equal(document.activeElement, element.button, key);
+  }
+});
+
+test("picking the chosen one with the keyboard changes nothing", () => {
+  const element = popup("1.3.1");
+  const picked = openWithKeys(element);
+
+  press("Enter");
+
+  assert.deepEqual(picked, []);
+  assert.equal(document.querySelector(".popup-list"), null);
+});
+
+test("a list the keyboard brought up takes a click on a choice as well", () => {
+  const element = popup("1.3.1");
+  const picked = openWithKeys(element);
+
+  document.querySelector('.popup-list nx-menu-item[data-value="1.2.6"]').click();
+
+  assert.deepEqual(picked, ["1.2.6"]);
+  assert.equal(document.querySelector(".popup-list"), null);
+});
+
+test("the keyboard going elsewhere takes the list away and stays where it went", () => {
+  lay("<nx-popup></nx-popup><input id=\"elsewhere\">");
+  const element = /** @type {any} */ (document.querySelector("nx-popup"));
+  element.offer(VERSIONS, "1.3.1");
+  const picked = openWithKeys(element);
+  const elsewhere = document.getElementById("elsewhere");
+
+  elsewhere.focus();
+
+  assert.deepEqual(picked, []);
+  assert.equal(document.querySelector(".popup-list"), null);
+  assert.equal(document.activeElement, elsewhere);
+});
+
+test("with nothing to choose between the keyboard brings nothing up", () => {
+  const element = /** @type {any} */ (lay("<nx-popup></nx-popup>"));
+  element.offer([{ value: "1.3.1", label: "1.3.1" }]);
+  element.button.focus();
+
+  element.button.click();
+  press("ArrowDown");
+
+  assert.equal(document.querySelector(".popup-list"), null);
+});

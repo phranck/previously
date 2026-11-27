@@ -14,12 +14,14 @@ import { Art, say } from "./words.js";
  * @param {string} what - The wording on the acting button.
  * @param {string} question - Which question to put, by its name in the
  *   catalog, because the two differ in what the board does afterwards.
+ * @param {string} [consequence] - An extra catalog sentence for this action,
+ *   such as the manual power restoration that only power off needs.
  * @returns {Promise<boolean>}
  */
-function warnAboutTheBoard(what, question) {
+function warnAboutTheBoard(what, question, consequence = "") {
   return askPanel({
     name: "Raspberry Pi",
-    text: [t(question), t("ask.board.order"), t("ask.board.loss")],
+    text: [t(question), t("ask.board.order"), ...(consequence ? [t(consequence)] : []), t("ask.board.loss")],
     icon: Art.Computer,
     confirm: what,
   });
@@ -66,7 +68,7 @@ function wireBoard() {
   });
 
   byId("pi-poweroff").addEventListener("click", async () => {
-    if (await warnAboutTheBoard(t("button.power-off"), "ask.board.poweroff")) {
+    if (await warnAboutTheBoard(t("button.power-off"), "ask.board.poweroff", "ask.board.poweroff-no-return")) {
       operateBoard(Board.PowerOff, t("busy.board-poweroff"));
     }
   });
