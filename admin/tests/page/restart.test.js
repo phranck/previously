@@ -111,6 +111,63 @@ test("an announcement the kernel takes back ends what it started", () => {
   assert.equal(restartIsHeld(), false);
 });
 
+/** A NeXT that NeXTSTEP switched off on its own, as the status describes it
+ *  while Previous shows its Switched Off message: not running, and not held
+ *  off by the admin. */
+const SWITCHED_OFF = { ...RUNNING, running: false, uptime_seconds: null };
+
+test("a lost contact after a status that showed the NeXT switched off says the Pi restarts or switches off", () => {
+  layThePage();
+  board.wireBoard();
+  system.end();
+  status.drawStatus(SWITCHED_OFF);
+
+  status.drawStatus(null);
+
+  assert.notDeepEqual(busy(), []);
+  assert.ok(busy().every((line) => line === t("busy.board-restart-or-off")));
+  assert.equal(restartIsHeld(), true);
+
+  status.drawStatus({ ...RUNNING, boot: ANOTHER_BOOT });
+  assert.deepEqual(busy(), []);
+  assert.equal(restartIsHeld(), false);
+});
+
+test("a lost contact while the NeXT runs says nothing of a restart", () => {
+  layThePage();
+  board.wireBoard();
+  system.end();
+  status.drawStatus(RUNNING);
+
+  status.drawStatus(null);
+
+  assert.deepEqual(busy(), []);
+});
+
+test("a lost contact while the admin holds the NeXT off says nothing of a restart", () => {
+  layThePage();
+  board.wireBoard();
+  system.end();
+  status.drawStatus({ ...SWITCHED_OFF, held: true });
+
+  status.drawStatus(null);
+
+  assert.deepEqual(busy(), []);
+});
+
+test("the boot the contact was lost on answering again ends the restart the lost contact started", () => {
+  layThePage();
+  board.wireBoard();
+  system.end();
+  status.drawStatus(SWITCHED_OFF);
+  status.drawStatus(null);
+
+  status.drawStatus(SWITCHED_OFF);
+
+  assert.deepEqual(busy(), []);
+  assert.equal(restartIsHeld(), false);
+});
+
 test("a status without the announcement leaves a restart asked for here standing", async () => {
   layThePage();
   status.drawStatus(RUNNING);
@@ -124,4 +181,18 @@ test("a status without the announcement leaves a restart asked for here standing
   status.drawStatus(withoutPower);
 
   assert.notDeepEqual(busy(), []);
+});
+
+/* Last, because the sign-in it puts up stands for the rest of the file. */
+test("a reading refused for want of a session after a status that showed the NeXT switched off says nothing of a restart", async () => {
+  layThePage();
+  board.wireBoard();
+  system.end();
+  status.drawStatus(SWITCHED_OFF);
+  const session = await import("../../interface/app/session.js");
+
+  session.readingRefused();
+  status.drawStatus(null);
+
+  assert.deepEqual(busy(), []);
 });

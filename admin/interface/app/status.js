@@ -41,7 +41,7 @@ function drawStatus(status) {
     state.replaceChildren(document.createTextNode(
       t(signedOut ? "state.signed-out" : "state.unreachable")));
     show("info-caption", t(signedOut ? "info.signed-out" : "info.no-contact"));
-    heard(null);
+    heard(null, signedOut);
     return;
   }
 

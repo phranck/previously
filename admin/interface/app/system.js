@@ -33,11 +33,19 @@ let reachable = false;
 /** Whether the emulator was running at the last status. */
 let running = false;
 
+/** Whether the last status showed the NeXT switched off on its own: not
+ *  running, not held off by the admin, on a machine that is set up. That is
+ *  the NeXT behind Previous's Switched Off message. False until a status has
+ *  said so, and kept while no status arrives. */
+let switchedOff = false;
+
 /** What this page has set going and is waiting for, or null. An operation
  *  that lasts until the board is back carries the boot it was started on.
- *  `announced` is true for one the status started because the kernel said the
- *  board is about to restart or switch off, and false for one started from
- *  this page.
+ *  `announced` is true for one the page started on its own reading of the
+ *  status, because the kernel said the board is about to restart or switch
+ *  off or because contact was lost while the NeXT stood switched off, and
+ *  false for one started from this page. A status from the boot it was
+ *  started on that announces nothing ends one that was announced.
  *  @type {{words: string, untilBack: boolean, boot: string | null, announced: boolean} | null} */
 let operation = null;
 
@@ -56,6 +64,13 @@ const ANNOUNCED = {
   restart: "busy.board-restart",
   off: "busy.board-poweroff",
 };
+
+/** What the busy lines say, as a catalog key, when contact is lost while the
+ *  NeXT stands switched off. Restart Previously and Power Off Previously in the
+ *  Switched Off message take the board away at once, before any status can
+ *  announce it, so the page cannot tell the two apart and says what is true of
+ *  both. */
+const LOST_WHILE_SWITCHED_OFF = "busy.board-restart-or-off";
 
 /** What to do once the board answers from another boot than the last status
  *  did, in the order it was given. Empty to begin with; `app.js` hands it what
@@ -135,8 +150,10 @@ const refused = new Map();
 
 /**
  * Takes in what the service last said about the machine.
- * @param {{running: boolean, boot?: string | null, power?: string | null} | null} status -
+ * @param {{running: boolean, held?: boolean, ready?: {set_up?: boolean}, boot?: string | null, power?: string | null} | null} status -
  *   What /api/status answered, or null where nothing did.
+ * @param {boolean} [signedOut] - Whether a null status is missing for want of
+ *   a session rather than for want of contact. False by default.
  *
  * An operation that takes the board away is over when the board answers from
  * another boot, and not before: its own request comes back long before the
@@ -150,8 +167,14 @@ const refused = new Map();
  * operation for it, where nothing is under way, as the Raspberry Pi window's
  * own button would. A status from the same boot that announces nothing ends
  * an operation started that way, because the kernel took the request back.
+ *
+ * A lost contact after a status that showed the NeXT switched off starts the
+ * operation for a restart or a switching off of the board, where nothing is
+ * under way, because that is what the Switched Off message's own two entries
+ * do. It ends like an announced one, so a contact that comes back from the
+ * same boot ends it as well.
  */
-function heard(status) {
+function heard(status, signedOut = false) {
   reachable = status !== null;
   running = Boolean(status?.running);
   const backFrom = boot;
@@ -161,7 +184,12 @@ function heard(status) {
     }
     boot = status.boot;
   }
-  if (status) followTheAnnouncement(status.power ?? null);
+  if (status) {
+    followTheAnnouncement(status.power ?? null);
+    switchedOff = !status.running && !status.held && status.ready?.set_up !== false;
+  } else if (!signedOut && switchedOff && !operation) {
+    operation = { words: t(LOST_WHILE_SWITCHED_OFF), untilBack: true, boot, announced: true };
+  }
   drawTheSystem();
   if (backFrom !== null && boot !== backFrom) {
     for (const again of backAgain) again();

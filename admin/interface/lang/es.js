@@ -304,6 +304,7 @@ export const es = {
   "busy.changing": "cambiando a {machine}",
   "busy.board-restart": "NeXTSTEP se apaga, luego el Pi se reinicia",
   "busy.board-poweroff": "NeXTSTEP se apaga, luego el Pi se apaga",
+  "busy.board-restart-or-off": "El Pi se reinicia o se apaga",
 
   "note.no-console": "La consola no está en marcha. Encender no hará nada.",
   "note.changed-outside": "La configuración se modificó fuera de Previously, a mano o mediante F12. Es posible que esos cambios no se puedan ajustar aquí, porque Previously aún no admite todos los ajustes.",

@@ -317,6 +317,7 @@ export const en = {
   "busy.changing": "changing to {machine}",
   "busy.board-restart": "NeXTSTEP shuts down, then the Pi restarts",
   "busy.board-poweroff": "NeXTSTEP shuts down, then the Pi switches off",
+  "busy.board-restart-or-off": "The Pi restarts or switches off",
 
   "note.no-console": "The console is not running. Switching on will do nothing.",
   "note.changed-outside": "The configuration was changed outside Previously, by hand or through F12. Such changes may not be adjustable here, because Previously does not support every setting yet.",
