@@ -135,20 +135,22 @@ function isForWantOfThePassword(answer, reason) {
  * @param {Route} route - The path, such as "/api/status".
  * @param {Record<string, string>} [query] - What to ask with, which goes onto
  *   the address.
+ * @param {number} [limitMs] - How long the answer may take, in milliseconds.
+ *   `READ_TIMEOUT_MS` by default.
  * @returns {Promise<GetAnswers[Route] | null>} The parsed answer, or null when
  *   the service cannot be reached, refused, or has not answered in full within
- *   `READ_TIMEOUT_MS`, because a page that throws tells the reader less than
- *   one that says it has lost contact.
+ *   `limitMs`, because a page that throws tells the reader less than one that
+ *   says it has lost contact.
  *
  * A refusal for want of a session is handed to `session.js`, which stops the
  * polls and puts up the sign-in. Every other refusal is null like no contact.
  */
-async function ask(route, query) {
+async function ask(route, query, limitMs = READ_TIMEOUT_MS) {
   const address = query ? `${route}?${new URLSearchParams(query)}` : route;
   try {
     const answer = await fetch(address, {
       cache: "no-store",
-      signal: AbortSignal.timeout(READ_TIMEOUT_MS),
+      signal: AbortSignal.timeout(limitMs),
     });
     const body = await answer.json();
     if (answer.ok) return body;

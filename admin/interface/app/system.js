@@ -204,6 +204,16 @@ function heard(status, signedOut = false) {
 }
 
 /**
+ * Whether the last status showed the NeXT switched off on its own, as behind
+ * Previous's Switched Off message.
+ * @returns {boolean} True from such a status until one says otherwise, and
+ *   while no status arrives in between.
+ */
+function standsSwitchedOff() {
+  return switchedOff;
+}
+
+/**
  * Starts or ends the operation for what the status announces.
  * @param {string | null} power - The status member `power`: a key of
  *   `ANNOUNCED`, or null where nothing is announced.
@@ -298,6 +308,7 @@ export {
   may,
   allowed,
   heard,
+  standsSwitchedOff,
   whenBack,
   begin,
   end,
