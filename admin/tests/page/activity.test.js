@@ -9,37 +9,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { answering, json, layThePage, never, settled } from "./page.js";
-
-/** An EventSource that never reaches a network: it remembers every stream
- *  opened, and a test sends an event through `send`. */
-class Stream {
-  static CONNECTING = 0;
-  static OPEN = 1;
-  static CLOSED = 2;
-
-  /** Every stream opened, oldest first. @type {Stream[]} */
-  static opened = [];
-
-  constructor(url) {
-    this.url = url;
-    this.readyState = Stream.CONNECTING;
-    this.listeners = {};
-    Stream.opened.push(this);
-  }
-
-  addEventListener(type, listener) {
-    (this.listeners[type] ??= []).push(listener);
-  }
-
-  close() {
-    this.readyState = Stream.CLOSED;
-  }
-
-  /** Hands every listener of one type an event carrying `data`. */
-  send(type, data) {
-    for (const listener of this.listeners[type] ?? []) listener({ data });
-  }
-}
+import { Stream } from "./stream.js";
 
 globalThis.EventSource = Stream;
 answering(() => never());

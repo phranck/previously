@@ -64,6 +64,15 @@ const Software = /** @type {const} */ ({
  *  off by the browser. */
 const OPERATION_TIMEOUT_MS = 240000;
 
+/** How long a reading may take before the page stops waiting for it and
+ *  treats it as no contact. The Python service gives each program it runs for
+ *  a reading 5 s (`TIMEOUT_SECONDS` in `kiosk.py`, `pi.py` and `setup.py`), and
+ *  no reading of it waits on the network, so twice that lets a slow answer
+ *  still arrive. A board that has gone away, such as one that is restarting,
+ *  never answers, and the page says it has lost contact this long after
+ *  asking instead of staying on the last thing it heard. */
+const READ_TIMEOUT_MS = 10000;
+
 /** The status lines the page reads a meaning into. Every other one is read
  *  only for the reason in its body.
  *
@@ -127,8 +136,9 @@ function isForWantOfThePassword(answer, reason) {
  * @param {Record<string, string>} [query] - What to ask with, which goes onto
  *   the address.
  * @returns {Promise<GetAnswers[Route] | null>} The parsed answer, or null when
- *   the service cannot be reached or refused, because a page that throws tells
- *   the reader less than one that says it has lost contact.
+ *   the service cannot be reached, refused, or has not answered in full within
+ *   `READ_TIMEOUT_MS`, because a page that throws tells the reader less than
+ *   one that says it has lost contact.
  *
  * A refusal for want of a session is handed to `session.js`, which stops the
  * polls and puts up the sign-in. Every other refusal is null like no contact.
@@ -136,7 +146,10 @@ function isForWantOfThePassword(answer, reason) {
 async function ask(route, query) {
   const address = query ? `${route}?${new URLSearchParams(query)}` : route;
   try {
-    const answer = await fetch(address, { cache: "no-store" });
+    const answer = await fetch(address, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(READ_TIMEOUT_MS),
+    });
     const body = await answer.json();
     if (answer.ok) return body;
     if (reasonIn(body) === PASSWORD_REQUIRED) readingRefused();
@@ -219,6 +232,7 @@ async function operate(route, working) {
 
 export {
   KEPT_HEADER,
+  READ_TIMEOUT_MS,
   TERMINAL,
   Kiosk,
   Board,
