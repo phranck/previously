@@ -116,10 +116,18 @@ test("an announcement the kernel takes back ends what it started", () => {
  *  off by the admin. */
 const SWITCHED_OFF = { ...RUNNING, running: false, uptime_seconds: null };
 
+/** A boot of the board on which no status has shown the NeXT running. */
+const A_BOOT_THE_NEXT_DID_NOT_RUN_ON = "2b7e9c41-5d0a-4f3e-8c16-a9f0d3e5b742";
+
+/** What the status says on a test Pi, whose system disk the admin did not
+ *  set up, so it does not count the machine as set up although NeXTSTEP runs. */
+const NOT_SET_UP = { ...RUNNING.ready, system: false, set_up: false };
+
 test("a lost contact after a status that showed the NeXT switched off says the Pi restarts or switches off", () => {
   layThePage();
   board.wireBoard();
   system.end();
+  status.drawStatus(RUNNING);
   status.drawStatus(SWITCHED_OFF);
 
   status.drawStatus(null);
@@ -131,6 +139,33 @@ test("a lost contact after a status that showed the NeXT switched off says the P
   status.drawStatus({ ...RUNNING, boot: ANOTHER_BOOT });
   assert.deepEqual(busy(), []);
   assert.equal(restartIsHeld(), false);
+});
+
+test("a lost contact after the NeXT switched off on a machine the admin does not count as set up says the Pi restarts or switches off", () => {
+  layThePage();
+  board.wireBoard();
+  system.end();
+  status.drawStatus({ ...RUNNING, ready: NOT_SET_UP });
+  status.drawStatus({ ...SWITCHED_OFF, ready: NOT_SET_UP });
+
+  status.drawStatus(null);
+
+  assert.notDeepEqual(busy(), []);
+  assert.ok(busy().every((line) => line === t("busy.board-restart-or-off")));
+
+  status.drawStatus({ ...RUNNING, boot: ANOTHER_BOOT });
+  assert.deepEqual(busy(), []);
+});
+
+test("a lost contact on a boot the NeXT has not run on says nothing of a restart", () => {
+  layThePage();
+  board.wireBoard();
+  system.end();
+  status.drawStatus({ ...SWITCHED_OFF, boot: A_BOOT_THE_NEXT_DID_NOT_RUN_ON });
+
+  status.drawStatus(null);
+
+  assert.deepEqual(busy(), []);
 });
 
 test("a lost contact while the NeXT runs says nothing of a restart", () => {
@@ -148,6 +183,7 @@ test("a lost contact while the admin holds the NeXT off says nothing of a restar
   layThePage();
   board.wireBoard();
   system.end();
+  status.drawStatus(RUNNING);
   status.drawStatus({ ...SWITCHED_OFF, held: true });
 
   status.drawStatus(null);
@@ -159,6 +195,7 @@ test("the boot the contact was lost on answering again ends the restart the lost
   layThePage();
   board.wireBoard();
   system.end();
+  status.drawStatus(RUNNING);
   status.drawStatus(SWITCHED_OFF);
   status.drawStatus(null);
 
@@ -188,6 +225,7 @@ test("a reading refused for want of a session after a status that showed the NeX
   layThePage();
   board.wireBoard();
   system.end();
+  status.drawStatus(RUNNING);
   status.drawStatus(SWITCHED_OFF);
   const session = await import("../../interface/app/session.js");
 

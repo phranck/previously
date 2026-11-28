@@ -33,10 +33,15 @@ let reachable = false;
 /** Whether the emulator was running at the last status. */
 let running = false;
 
+/** Whether a status from the board's current boot has shown the NeXT running.
+ *  False until one has, and again at every status from another boot. */
+let ranThisBoot = false;
+
 /** Whether the last status showed the NeXT switched off on its own: not
- *  running, not held off by the admin, on a machine that is set up. That is
- *  the NeXT behind Previous's Switched Off message. False until a status has
- *  said so, and kept while no status arrives. */
+ *  running and not held off by the admin, after it ran on this boot. That is
+ *  the NeXT behind Previous's Switched Off message. A NeXT that has not run on
+ *  this boot, such as one waiting to be set up, shows no such message. False
+ *  until a status has said so, and kept while no status arrives. */
 let switchedOff = false;
 
 /** What this page has set going and is waiting for, or null. An operation
@@ -150,7 +155,7 @@ const refused = new Map();
 
 /**
  * Takes in what the service last said about the machine.
- * @param {{running: boolean, held?: boolean, ready?: {set_up?: boolean}, boot?: string | null, power?: string | null} | null} status -
+ * @param {{running: boolean, held?: boolean, boot?: string | null, power?: string | null} | null} status -
  *   What /api/status answered, or null where nothing did.
  * @param {boolean} [signedOut] - Whether a null status is missing for want of
  *   a session rather than for want of contact. False by default.
@@ -182,11 +187,13 @@ function heard(status, signedOut = false) {
     if (operation?.untilBack && operation.boot && status.boot !== operation.boot) {
       operation = null;
     }
+    if (status.boot !== boot) ranThisBoot = false;
     boot = status.boot;
   }
   if (status) {
     followTheAnnouncement(status.power ?? null);
-    switchedOff = !status.running && !status.held && status.ready?.set_up !== false;
+    ranThisBoot ||= status.running;
+    switchedOff = ranThisBoot && !status.running && !status.held;
   } else if (!signedOut && switchedOff && !operation) {
     operation = { words: t(LOST_WHILE_SWITCHED_OFF), untilBack: true, boot, announced: true };
   }
