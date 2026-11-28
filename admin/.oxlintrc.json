@@ -112,7 +112,10 @@
         "getComputedStyle": "readonly",
         "setTimeout": "readonly",
         "requestAnimationFrame": "readonly",
-        "Response": "readonly"
+        "Response": "readonly",
+        "AbortSignal": "readonly",
+        "AbortController": "readonly",
+        "DOMException": "readonly"
       }
     }
   ]

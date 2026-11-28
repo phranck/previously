@@ -6,7 +6,7 @@
 import { t } from "../strings.js";
 import { latestOnly } from "./latest.js";
 import { askForPassword } from "./panels.js";
-import { byId, targetName } from "./page.js";
+import { byId, targetName, theWindow } from "./page.js";
 
 /** The window, as the markup names it. */
 const LOG = "log";
@@ -96,6 +96,16 @@ function choose(route) {
 }
 
 /**
+ * Reads the chosen log again, where the window is open. For a board that has
+ * started again, whose log is a new one. Nothing is read while the window is
+ * closed.
+ */
+function readTheLogAgain() {
+  const window_ = theWindow(LOG);
+  if (window_ && !window_.hidden) showLog(chosen);
+}
+
+/**
  * Reads the chosen log each time the window opens, and reads the one chosen
  * when a button is pressed. Nothing is read while the window is closed. Wired
  * once.
@@ -108,4 +118,4 @@ function wireLog() {
   });
 }
 
-export { wireLog };
+export { readTheLogAgain, wireLog };

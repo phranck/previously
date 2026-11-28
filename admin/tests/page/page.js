@@ -15,7 +15,7 @@ import { MARKUP } from "./served.js";
 /* The answers a test writes live beside the markup, where a test that starts
    the page without the kit's desk reaches them too. Offered here as well, so a
    test on the desk imports everything it needs from one place. */
-export { json, never, settled } from "./served.js";
+export { ANOTHER_BOOT, RUNNING_STATUS, json, never, settled } from "./served.js";
 
 /* What the page leaves running, such as the timeout a POST is sent with, would
    keep the run going until it fires. Taking the window down clears it. */

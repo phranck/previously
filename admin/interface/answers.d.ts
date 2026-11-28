@@ -771,6 +771,13 @@ export type StatusAnswer = {
   /** What the kernel calls the boot the board is running, a new one at every
    *  start, and null where it will not say. */
   boot: string | null;
+  /** What the kernel says the board is about to do: `restart` from the moment
+   *  a restart is certain, `off` for a switching off, each until the board
+   *  goes down or the kernel takes the request back, and null while neither
+   *  is under way. Absent from the Python service, which the page reads as
+   *  null. A value the page does not know announces nothing either
+   *  (`ANNOUNCED` in interface/app/system.js). */
+  power?: "restart" | "off" | null;
   file: ConfigurationFile;
   ready: Readiness;
   /** What the backend offers. Absent from an older Python service, which

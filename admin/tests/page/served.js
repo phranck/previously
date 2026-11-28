@@ -23,6 +23,31 @@ const NOT_FOUND_BODY = { error: "not found" };
  *  started takes to run once nothing it waits for is outstanding. */
 const SETTLING_MS = 20;
 
+/** A machine that is running, as `GET /api/status` describes one, on one boot
+ *  of the board and with no restart or switching off announced. A test that
+ *  wants another boot or an announcement spreads it and changes `boot` or
+ *  `power`. */
+export const RUNNING_STATUS = {
+  running: true,
+  held: false,
+  console_active: true,
+  uptime_seconds: 60,
+  boot: "6f1c2a4e-0b8d-4c7e-9a51-3d2f8e7b6c10",
+  power: null,
+  file: { changed_at: 1791800000, newer_than_the_machine: false, written_by_us: true },
+  ready: { emulator: true, system: true, configuration: true, set_up: true },
+  configuration: {
+    kind: 1, model: "NeXTcube", enclosure: "cube", turbo: true, colour: false,
+    dimension: false, cpu: "68040", mhz: 33, memory_mb: 64, banks: [16, 16, 16, 16],
+    rtc: "MCCS1850", scsi: "NCR53C90A", nbic: true, disk: "NeXTSTEP-3.3.dsk",
+    catalogue: "nextcube-turbo",
+  },
+};
+
+/** The boot a test's board comes back from a restart on, which is not the one
+ *  `RUNNING_STATUS` carries. */
+export const ANOTHER_BOOT = "9a0d5e3b-7c21-4f86-b4e2-1c8a6d0f5e97";
+
 /** The page's own markup, the body of interface/index.html without its
  *  scripts: the modules under test are imported by the tests, and happy-dom
  *  refuses to load a script file. */

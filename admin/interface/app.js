@@ -13,8 +13,8 @@ import { defineTheKit, wireTheChoices } from "./nextstep.js";
 import { loadTheChosenLanguage, translate } from "./strings.js";
 import { defineTheTerminal } from "./terminal.js";
 import { greetTheFirstVisit } from "./app/about.js";
-import { wireActivity } from "./app/activity.js";
-import { wireLog } from "./app/log.js";
+import { openTheStreamAgain, wireActivity } from "./app/activity.js";
+import { readTheLogAgain, wireLog } from "./app/log.js";
 import { wireBoard } from "./app/board.js";
 import { watchTheApplications } from "./app/dock.js";
 import { fillTheEditorIfItCameBackOpen, wireEditor } from "./app/editor.js";
@@ -28,9 +28,10 @@ import { REFRESH_MS } from "./app/pi.js";
 import { drawLanguages, wirePreferences } from "./app/preferences.js";
 import { wirePreview } from "./app/preview.js";
 import { mayPoll, whenSignedIn } from "./app/session.js";
-import { wireTerminal } from "./app/shell.js";
+import { endTheSessionTheBoardLost, wireTerminal } from "./app/shell.js";
 import { chosenSize, drawAtSize } from "./app/size.js";
 import { refresh, wireButtons } from "./app/status.js";
+import { whenBack } from "./app/system.js";
 import { wireTheUpdate } from "./app/update.js";
 import { drawMachines, watchWhatIsOffered, wireOpening } from "./app/viewer.js";
 
@@ -86,9 +87,44 @@ function wake() {
     drawMachines();
     refresh();
   });
-  setInterval(() => {
-    if (mayPoll()) refresh();
-  }, REFRESH_MS);
+  /* A board that started again holds a new tree and a new status, and what
+     the open windows were reading from the board before it is gone without a
+     word: the Activity stream and a Terminal session stay half open, and the
+     log is a new one. So all of it is read and opened again, here and in one
+     place, for every start the status reports, whoever asked for it. The
+     stream, the log and the Terminal each do nothing where their window is
+     closed. */
+  whenBack(() => {
+    drawMachines();
+    refresh();
+    openTheStreamAgain();
+    readTheLogAgain();
+    endTheSessionTheBoardLost();
+  });
+  setInterval(pollTheStatus, REFRESH_MS);
+}
+
+/** Whether a poll of the status is waiting for its answer. False between
+ *  polls, and to begin with. */
+let polling = false;
+
+/**
+ * Reads the status again, unless a poll is still waiting for its answer or the
+ * page waits for somebody to sign in.
+ *
+ * Each reading has a time limit (`READ_TIMEOUT_MS` in `app/service.js`) that
+ * is longer than `REFRESH_MS`, so a board that is away would otherwise gather
+ * a poll every few seconds, each waiting for the same board, and a browser
+ * holds only a few connections to one address at a time.
+ */
+async function pollTheStatus() {
+  if (polling || !mayPoll()) return;
+  polling = true;
+  try {
+    await refresh();
+  } finally {
+    polling = false;
+  }
 }
 
 /* Nothing happens before the catalog of the language chosen is here, because

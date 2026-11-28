@@ -304,6 +304,7 @@ export const sv = {
   "busy.changing": "byter till {machine}",
   "busy.board-restart": "NeXTSTEP stängs av, sedan startar Pi:n om",
   "busy.board-poweroff": "NeXTSTEP stängs av, sedan stängs Pi:n av",
+  "busy.board-restart-or-off": "Pi:n startar om eller stängs av",
 
   "note.no-console": "Konsolen är inte igång. Att slå på gör ingenting.",
   "note.changed-outside": "Konfigurationen har ändrats utanför Previously, för hand eller via F12. Sådana ändringar går kanske inte att justera här, eftersom Previously ännu inte stöder alla inställningar.",

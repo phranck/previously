@@ -159,6 +159,22 @@ function closeShell() {
 }
 
 /**
+ * Ends a session that a start of the board ended, and says so the way the
+ * window says a session ended, at a new login prompt. Where none is running,
+ * or the socket said it closed and the window has said so already, nothing
+ * changes.
+ *
+ * For a board that has started again: the socket to the board before it stays
+ * half open and never closes on its own, so the window would wait at a shell
+ * that is gone. The next login opens a new session on the board as it is now.
+ */
+function endTheSessionTheBoardLost() {
+  if (shell === null) return;
+  closeShell();
+  askAtTheTerminal(t("terminal.ended"));
+}
+
+/**
  * Tells the shell how large the window has become.
  * @param {{rows: number, columns: number}} size - In rows and columns.
  *
@@ -203,5 +219,6 @@ function wireTerminal() {
 }
 
 export {
+  endTheSessionTheBoardLost,
   wireTerminal,
 };

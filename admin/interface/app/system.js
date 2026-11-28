@@ -33,15 +33,55 @@ let reachable = false;
 /** Whether the emulator was running at the last status. */
 let running = false;
 
+/** Whether a status from the board's current boot has shown the NeXT running.
+ *  False until one has, and again at every status from another boot. */
+let ranThisBoot = false;
+
+/** Whether the last status showed the NeXT switched off on its own: not
+ *  running and not held off by the admin, after it ran on this boot. That is
+ *  the NeXT behind Previous's Switched Off message. A NeXT that has not run on
+ *  this boot, such as one waiting to be set up, shows no such message. False
+ *  until a status has said so, and kept while no status arrives. */
+let switchedOff = false;
+
 /** What this page has set going and is waiting for, or null. An operation
  *  that lasts until the board is back carries the boot it was started on.
- *  @type {{words: string, untilBack: boolean, boot: string | null} | null} */
+ *  `announced` is true for one the page started on its own reading of the
+ *  status, because the kernel said the board is about to restart or switch
+ *  off or because contact was lost while the NeXT stood switched off, and
+ *  false for one started from this page. A status from the boot it was
+ *  started on that announces nothing ends one that was announced.
+ *  @type {{words: string, untilBack: boolean, boot: string | null, announced: boolean} | null} */
 let operation = null;
 
 /** Which boot of the board the last status came from, or null before one has
  *  said.
  *  @type {string | null} */
 let boot = null;
+
+/** What the busy lines say for each announcement the status member `power`
+ *  can make, by its value, as catalog keys. They are the words the Raspberry
+ *  Pi window's own two buttons start their operations with (`board.js`), so a
+ *  restart reads the same whoever asked for it. `null`, or no member at all as
+ *  the Python service sends it, announces nothing.
+ *  @type {Record<string, string>} */
+const ANNOUNCED = {
+  restart: "busy.board-restart",
+  off: "busy.board-poweroff",
+};
+
+/** What the busy lines say, as a catalog key, when contact is lost while the
+ *  NeXT stands switched off. Restart Previously and Power Off Previously in the
+ *  Switched Off message take the board away at once, before any status can
+ *  announce it, so the page cannot tell the two apart and says what is true of
+ *  both. */
+const LOST_WHILE_SWITCHED_OFF = "busy.board-restart-or-off";
+
+/** What to do once the board answers from another boot than the last status
+ *  did, in the order it was given. Empty to begin with; `app.js` hands it what
+ *  the open windows read again.
+ *  @type {(() => void)[]} */
+const backAgain = [];
 
 /** Which jobs of the privileged helper are under way, by the window that
  *  watches them. The helper takes one job at a time whoever asked for it.
@@ -115,25 +155,89 @@ const refused = new Map();
 
 /**
  * Takes in what the service last said about the machine.
- * @param {{running: boolean, boot?: string | null} | null} status - What
- *   /api/status answered, or null where nothing did.
+ * @param {{running: boolean, held?: boolean, boot?: string | null, power?: string | null} | null} status -
+ *   What /api/status answered, or null where nothing did.
+ * @param {boolean} [signedOut] - Whether a null status is missing for want of
+ *   a session rather than for want of contact. False by default.
  *
  * An operation that takes the board away is over when the board answers from
  * another boot, and not before: its own request comes back long before the
- * board does. A status that failed in between is no sign of it, because the
- * page asks without a time limit and a request that falls into the restart
- * waits for the board and comes back like any other.
+ * board does. A status that failed in between is no sign of it, because a
+ * reading that falls into the restart fails only for as long as the board is
+ * away. A status from another boot than the last one also hands the page what
+ * `whenBack` was given, whatever was under way, because a board that restarted
+ * without a word from anybody ended the streams of the open windows as well.
+ *
+ * A status whose `power` announces a restart or a switching off starts the
+ * operation for it, where nothing is under way, as the Raspberry Pi window's
+ * own button would. A status from the same boot that announces nothing ends
+ * an operation started that way, because the kernel took the request back.
+ *
+ * A lost contact after a status that showed the NeXT switched off starts the
+ * operation for a restart or a switching off of the board, where nothing is
+ * under way, because that is what the Switched Off message's own two entries
+ * do. It ends like an announced one, so a contact that comes back from the
+ * same boot ends it as well.
  */
-function heard(status) {
+function heard(status, signedOut = false) {
   reachable = status !== null;
   running = Boolean(status?.running);
+  const backFrom = boot;
   if (status?.boot) {
     if (operation?.untilBack && operation.boot && status.boot !== operation.boot) {
       operation = null;
     }
+    if (status.boot !== boot) ranThisBoot = false;
     boot = status.boot;
   }
+  if (status) {
+    followTheAnnouncement(status.power ?? null);
+    ranThisBoot ||= status.running;
+    switchedOff = ranThisBoot && !status.running && !status.held;
+  } else if (!signedOut && switchedOff && !operation) {
+    operation = { words: t(LOST_WHILE_SWITCHED_OFF), untilBack: true, boot, announced: true };
+  }
   drawTheSystem();
+  if (backFrom !== null && boot !== backFrom) {
+    for (const again of backAgain) again();
+  }
+}
+
+/**
+ * Whether the last status showed the NeXT switched off on its own, as behind
+ * Previous's Switched Off message.
+ * @returns {boolean} True from such a status until one says otherwise, and
+ *   while no status arrives in between.
+ */
+function standsSwitchedOff() {
+  return switchedOff;
+}
+
+/**
+ * Starts or ends the operation for what the status announces.
+ * @param {string | null} power - The status member `power`: a key of
+ *   `ANNOUNCED`, or null where nothing is announced.
+ *
+ * Draws nothing, because `heard` draws once it has taken in the whole status.
+ */
+function followTheAnnouncement(power) {
+  const words = power === null ? undefined : ANNOUNCED[power];
+  if (words && !operation) {
+    operation = { words: t(words), untilBack: true, boot, announced: true };
+  } else if (!words && operation?.announced && operation.boot === boot) {
+    operation = null;
+  }
+}
+
+/**
+ * Says what to do once the board answers from another boot.
+ * @param {() => void} again - Called once for every status whose `boot`
+ *   differs from the one before it, after the system's state has taken that
+ *   status in. Never for the first status the page hears, since there is no
+ *   boot before it.
+ */
+function whenBack(again) {
+  backAgain.push(again);
 }
 
 /**
@@ -143,10 +247,10 @@ function heard(status) {
  * @param {boolean} [untilBack] - Whether it lasts until the board answers from
  *   another boot, which is what a restart of the board does. A board that is
  *   switched off never does, and the operation then stands for as long as the
- *   page is open.
+ *   page is open. False by default, for an operation that ends with `end()`.
  */
 function begin(words, untilBack = false) {
-  operation = { words, untilBack, boot };
+  operation = { words, untilBack, boot, announced: false };
   drawTheSystem();
 }
 
@@ -204,6 +308,8 @@ export {
   may,
   allowed,
   heard,
+  standsSwitchedOff,
+  whenBack,
   begin,
   end,
   helperIs,

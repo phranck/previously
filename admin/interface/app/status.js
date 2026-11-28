@@ -7,9 +7,9 @@ import { isAStatus } from "./outcome.js";
 import { byId, show, theWindow } from "./page.js";
 import { askPanel } from "./panels.js";
 import { drawPi } from "./pi.js";
-import { Kiosk, ask, operate } from "./service.js";
+import { Kiosk, READ_TIMEOUT_MS, ask, operate } from "./service.js";
 import { askAboutThePassword, isSignedOut } from "./session.js";
-import { Needs, begin, end, heard, hold } from "./system.js";
+import { Needs, begin, end, heard, hold, standsSwitchedOff } from "./system.js";
 import { markCurrent } from "./viewer.js";
 import { Art, NOTHING, changedLine, cpuOf, machineArt, modelOf, nameOf, say, screenOf, since, writtenLine } from "./words.js";
 
@@ -41,7 +41,7 @@ function drawStatus(status) {
     state.replaceChildren(document.createTextNode(
       t(signedOut ? "state.signed-out" : "state.unreachable")));
     show("info-caption", t(signedOut ? "info.signed-out" : "info.no-contact"));
-    heard(null);
+    heard(null, signedOut);
     return;
   }
 
@@ -291,16 +291,29 @@ function wireButtons() {
   });
 }
 
+/** How long a status may take, in milliseconds, while the last one showed the
+ *  NeXT switched off. Restart Previously in the Switched Off message takes the
+ *  board away before any status can say so, and a Pi 4 answers from its new
+ *  boot about 13 s later. A reading that went out into the restart with
+ *  `READ_TIMEOUT_MS` (10 s) is then still waiting, gets its answer from the new
+ *  boot, and the page never notices that the board was away. A status from the
+ *  Pi takes well under a second, so this limit runs out only where the board
+ *  is gone. A slow answer that runs past it starts the restart line, and the
+ *  next status from the same boot ends it again (`heard` in `system.js`). */
+const SWITCHED_OFF_READ_TIMEOUT_MS = 2000;
+
 /** Fetches the status and draws it, and the board's readings where its window
  *  is open. A window nobody is looking at costs nothing. */
 async function refresh() {
-  drawStatus(await ask("/api/status"));
+  drawStatus(await ask("/api/status", undefined,
+    standsSwitchedOff() ? SWITCHED_OFF_READ_TIMEOUT_MS : READ_TIMEOUT_MS));
 
   const window_ = theWindow("pi");
   if (window_ && !window_.hidden) drawPi(await ask("/api/pi"));
 }
 
 export {
+  SWITCHED_OFF_READ_TIMEOUT_MS,
   drawStatus,
   endOperation,
   lastStatus,

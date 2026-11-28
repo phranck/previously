@@ -128,6 +128,18 @@ function closeTheStream() {
   stream = null;
 }
 
+/**
+ * Closes the stream and opens a new one, where the window is open.
+ *
+ * For a board that has started again: the stream to the board before it stays
+ * half open and never reports an error, so the browser never opens it again on
+ * its own, and the window would stay on its last reading.
+ */
+function openTheStreamAgain() {
+  closeTheStream();
+  openTheStream();
+}
+
 /** Draws the last reading again, where the window is open. For a change of
  *  language, because the window writes its own words. */
 function redrawActivity() {
@@ -287,6 +299,7 @@ function wireActivity() {
 
 export {
   chartActivity,
+  openTheStreamAgain,
   redrawActivity,
   wireActivity,
 };
