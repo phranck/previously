@@ -18,7 +18,7 @@ nx-slider {
   gap: var(--slider-gap);
 }
 
-/* The trough. Its checker of #555555 and #aaaaaa reads as a gray halfway
+/* The trough. Its checker of the dark and the light gray reads as a gray halfway
    between them, which is how a machine with four grays drew a fifth, and it is
    what the scroller's own trough is filled with, here starting dark at the top
    left as NeXTSTEP's sliders do. Round it runs the slot's single line. */

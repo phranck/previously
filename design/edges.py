@@ -95,7 +95,7 @@ DECLARED = re.compile(r"^\s*--(white|light|dark|black):\s*(#[0-9a-fA-F]{6});", r
 
 def palette():
     """@returns dict from a gray's name in base.css to its value, such as
-      {"dark": "#555555"}.
+      {"dark": "#525552"}.
 
     Raises SystemExit where base.css declares fewer than the four, because a
     picture drawn without one of them is drawn wrong rather than not at all.

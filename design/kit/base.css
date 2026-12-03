@@ -13,14 +13,15 @@
    1120 by 832:
 
      Arbeitsfläche        #555577
-     Titelbalken, aktiv   #000000, sonst #555555, Schrift weiss und fett
-     Fensterfläche        #aaaaaa
+     Titelbalken, Key     #000000, Schrift weiss und fett
+     Titelbalken, sonst   #acaaac unter weisser Kante, Schrift schwarz und fett
+     Fensterfläche        #acaaac
      Fensterrahmen        1 px #000000
-     Menüraster           20 px: 1 px #ffffff, 17 px #aaaaaa, #555555, #000000
-     Dock-Kachel          64 px, diagonal von #aaaaaa nach #555555
-     Rollbalken-Rinne     Schachbrett aus #555555 und #aaaaaa, 1 px
-     versenkte Fläche     aussen #555555, innen #000000 oben und links, weiss sonst
-     erhabene Fläche      weiss oben und links, aussen #000000, innen #555555
+     Menüraster           20 px: 1 px #ffffff, 17 px #acaaac, #525552, #000000
+     Dock-Kachel          64 px, diagonal von #acaaac nach #525552
+     Rollbalken-Rinne     Schachbrett aus #525552 und #acaaac, 1 px
+     versenkte Fläche     aussen #525552, innen #000000 oben und links, weiss sonst
+     erhabene Fläche      weiss oben und links, aussen #000000, innen #525552
      Auswahl              eine weisse Flaeche hinter Icon und Namen, 5 px Radius
    --------------------------------------------------------------------------- */
 
@@ -72,8 +73,8 @@
 :root {
   /* The four values a mono NeXT could draw. Everything structural uses these. */
   --white: #ffffff;
-  --light: #aaaaaa;
-  --dark:  #555555;
+  --light: #acaaac;
+  --dark:  #525552;
   --black: #000000;
 
   /* Measured off the screenshot: not a gray, the dark value with more blue. */
@@ -190,9 +191,11 @@
   --branch-gap: 3px;
   /* The black line round every window, panel, menu and pop-up list. */
   --frame-line: 1px;
-  /* A title bar, measured off the running system: 19 rows of bar and 2 of
-     shadow under it. The bar sits one row of the window's gray inside the
-     frame on the top and both sides, holds what stands in it 2 px from its
+  /* A title bar, measured off the running system: a lit line along the top
+     and down the left, 19 rows of face, and 2 of shadow under it, a row of
+     the bar's shadow color and a black one. The shadow color runs up the
+     bar's right end as well, from under the lit line to the shadow row. The
+     bar fills the frame's inside, holds what stands in it 2 px from its face's
      sides, and keeps 3 px between the buttons and the title. */
   --title-bar: 19px;
   --title-shadow: 2px;
@@ -200,16 +203,24 @@
   --title-ledge: 1px;
   --title-inset: 2px;
   --title-gap: 3px;
-  /* Its colors, as one gradient so every row stays where it was measured. An
-     active bar is black, then a row of gray and a row of black. On an
-     inactive one that gray row would be the bar's own color and make the bar
-     look a row taller, so both shadow rows are black: the File Viewer's gray
-     bar ends after 19 rows with two black ones under it. */
-  --title-active: linear-gradient(to bottom, var(--black) 0 var(--title-bar),
-    var(--dark) var(--title-bar) calc(var(--title-bar) + 1px),
-    var(--black) calc(var(--title-bar) + 1px) var(--title-height));
-  --title-inactive: linear-gradient(to bottom, var(--dark) 0 var(--title-bar),
-    var(--black) var(--title-bar) var(--title-height));
+  /* Its colors in the three states NeXTSTEP draws, each its lit line, its
+     face, its shadow and its title. The key window, the one typing goes to:
+     a black face lit light gray. The main window while a panel is key: a dark
+     gray face, its shadow black, which the bare-metal fork's F12 menu draws
+     for its front panel while the keyboard is in the menu. Every other
+     window: a light gray face lit white, under a black title. */
+  --title-key-light: var(--light);
+  --title-key-face: var(--black);
+  --title-key-shadow: var(--dark);
+  --title-key-text: var(--white);
+  --title-main-light: var(--light);
+  --title-main-face: var(--dark);
+  --title-main-shadow: var(--black);
+  --title-main-text: var(--white);
+  --title-ordinary-light: var(--white);
+  --title-ordinary-face: var(--light);
+  --title-ordinary-shadow: var(--dark);
+  --title-ordinary-text: var(--black);
   /* A window button, the originals' 15 by 15, bevel and glyph in one bitmap. */
   --window-button: 15px;
   /* A menu, measured off the Workspace menu: never narrower than its 93 px,
@@ -291,7 +302,10 @@
   --tick-length: 3px;
   --dock-width: 68px;    /* 64 of tile and the two-pixel bevel on each side */
   --resize-bar: 8px;     /* 1 shadow, 1 light, 6 face */
-  --resize-end: 29px;    /* where the upright divider sits, from either end */
+  --resize-end: 30px;    /* from either end to the far side of the upright
+                            divider, its dark line and its white one */
+  --resize-lip: 2px;     /* the shadow row and the light row above the face,
+                            which the divider does not cross */
   /* A scroller's bar, measured off the File Viewer and Edit's Open panel: a
      face 16 px across that holds the trough, the knob and each arrow, a light
      gray line round it and between its parts, and the black line against the
@@ -540,5 +554,40 @@ button,
 nx-tile {
   border: var(--edge-border) solid;
   border-image: var(--raised);
+}
+
+/* --- the title bar a window, a question and a notification share --------- */
+
+/* It fills the frame's inside: the lit line on its top row and its left
+   column, the face, the shadow row and the black row under it, and the
+   shadow color up its right column from under the lit line. Each part is a
+   layer of its own over the face, the first drawn on top, so the lit line's
+   end at the top right and the black row along the foot cover the shadow
+   column, as they do in the original. What stands in it keeps to the face's
+   rows and stays 2 px from its sides.
+
+   The colors are the key window's. A window behind the front one sets the
+   ordinary ones on its bar (window.css), and the text follows them. */
+nx-window .titlebar,
+nx-ask .titlebar,
+nx-notification .titlebar {
+  --bar-light: var(--title-key-light);
+  --bar-face: var(--title-key-face);
+  --bar-shadow: var(--title-key-shadow);
+  --bar-text: var(--title-key-text);
+  --bar-foot: calc(var(--title-shadow) / 2);
+  height: calc(var(--title-ledge) + var(--title-height));
+  padding: var(--title-ledge) calc(var(--title-ledge) + var(--title-inset)) var(--title-shadow);
+  margin: 0;
+  color: var(--bar-text);
+  background:
+    linear-gradient(to bottom, var(--bar-light) 0 calc(100% - var(--bar-foot)), var(--black) 0)
+      0 0 / var(--title-ledge) 100% no-repeat,
+    linear-gradient(to bottom, var(--bar-light) 0 var(--title-ledge),
+      var(--bar-shadow) 0 calc(100% - var(--bar-foot)), var(--black) 0)
+      100% 0 / var(--title-ledge) 100% no-repeat,
+    linear-gradient(to bottom, var(--bar-light) 0 var(--title-ledge),
+      var(--bar-face) 0 calc(var(--title-ledge) + var(--title-bar)),
+      var(--bar-shadow) 0 calc(100% - var(--bar-foot)), var(--black) 0);
 }
 

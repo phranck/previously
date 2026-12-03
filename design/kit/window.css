@@ -10,23 +10,22 @@ nx-window {
   min-height: var(--win-min-h);
 }
 
-/* The bar sits on the window's gray ledge with its shadow beneath it, all of
-   it measured in base.css's --title tokens, which the question and the
-   notification take as well. */
+/* The bar is base.css's, which the question and the notification take as
+   well. A window behind the front one wears the ordinary window's colors:
+   NeXTSTEP draws the dark gray bar only for the main window, which the kit's
+   windows never are without being in front. */
 nx-window .titlebar {
-  height: var(--title-height);
   flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: var(--title-gap);
-  padding: 0 var(--title-inset) var(--title-shadow);
-  margin: var(--title-ledge) var(--title-ledge) 0;
-  color: var(--white);
   cursor: move;
-  background: var(--title-active);
 }
 nx-window[inactive] .titlebar {
-  background: var(--title-inactive);
+  --bar-light: var(--title-ordinary-light);
+  --bar-face: var(--title-ordinary-face);
+  --bar-shadow: var(--title-ordinary-shadow);
+  --bar-text: var(--title-ordinary-text);
 }
 
 /* Both window buttons are the originals, bevel and glyph in one bitmap. The
@@ -62,7 +61,19 @@ nx-window .titlebar button.wbtn:focus-visible {
   outline-offset: var(--focus-gap);
 }
 
-nx-window .title { flex: 1; text-align: center; font-weight: bold; }
+/* NeXTSTEP draws the title in one bit, black or white with nothing between,
+   so it is not smoothed where the engine lets a page say so: WebKit and
+   Chromium on macOS. Its line is as tall as the face, as a menu's title is
+   (menu.css), which sets the capitals on the rows the original's stand on in
+   both engines; a shorter line centered in the face would start half a row
+   down, which each engine rounds its own way. */
+nx-window .title {
+  flex: 1;
+  text-align: center;
+  font-weight: bold;
+  line-height: var(--title-bar);
+  -webkit-font-smoothing: none;
+}
 
 /* A window the keyboard is moving or resizing wears the ring every control of
    this desk wears for the keyboard, around its frame. In white, as on the
@@ -103,25 +114,30 @@ nx-window .resizer {
   display: flex;
   cursor: ns-resize;
   background: linear-gradient(to bottom,
-    var(--dark) 0 1px, var(--white) 1px 2px, var(--light) 2px 100%);
+    var(--dark) 0 calc(var(--resize-lip) / 2), var(--white) 0 var(--resize-lip), var(--light) 0 100%);
 }
 
 /* The two ends take the corner, so a drag there changes width and height at
-   once. Each carries the same two-line divider on its inner edge, drawn as one
-   gradient for the reason base.css gives for the edges: a border and an inset
-   shadow beside it come apart at 125%, and the bar shows between them. */
+   once. Each carries the upright divider on its inner edge, a dark line and a
+   white one left of it or right, on the face's rows alone: the shadow and the
+   light row above run straight through, as they do in the original. Drawn as
+   one gradient for the reason base.css gives for the edges: a border and an
+   inset shadow beside it come apart at 125%, and the bar shows between them. */
 nx-window .resizer .end {
   width: var(--resize-end);
   cursor: nesw-resize;
+  --divider-line: calc(var(--resize-lip) / 2);
 }
 nx-window .resizer .end:first-child {
   background: linear-gradient(to left,
-    var(--white) 0 1px, var(--dark) 1px 3px, transparent 3px);
+    var(--white) 0 var(--divider-line), var(--dark) 0 var(--resize-lip), transparent 0)
+    0 100% / 100% calc(100% - var(--resize-lip)) no-repeat;
 }
 nx-window .resizer .end:last-child {
   cursor: nwse-resize;
   background: linear-gradient(to right,
-    var(--dark) 0 1px, var(--white) 1px 3px, transparent 3px);
+    var(--dark) 0 var(--divider-line), var(--white) 0 var(--resize-lip), transparent 0)
+    0 100% / 100% calc(100% - var(--resize-lip)) no-repeat;
 }
 nx-window .resizer .middle { flex: 1; }
 
