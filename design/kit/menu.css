@@ -71,9 +71,12 @@ nx-menu-item {
   cursor: default;
 }
 
-/* The entry being pressed is lit: its face turns white and its words stay
-   black, as NeXTSTEP lights a command. The pointer passing over an entry
-   lights nothing, as in NeXTSTEP. */
+/* The entry under the pointer is lit white, so the pointer says where it is
+   before anything is pressed (#55): NeXTSTEP lit nothing on hover, but it
+   had one pointer and no trackpad. The entry being pressed is lit the same
+   way: its face turns white and its words stay black, as NeXTSTEP lights a
+   command. */
+nx-menu-item:hover,
 nx-menu-item:active { background: var(--white); }
 
 /* The entry the keyboard is on is lit the same way, because it is the one
@@ -92,6 +95,7 @@ nx-menu-item[lit] { background: var(--white); }
    place, so the menu keeps its shape and a reader sees that the thing exists
    and is not available now. Nothing lights, because nothing would happen. */
 nx-menu-item[disabled] { color: var(--dark); }
+nx-menu-item[disabled]:hover,
 nx-menu-item[disabled]:focus-visible,
 nx-menu-item[disabled]:active { background: none; color: var(--dark); }
 
