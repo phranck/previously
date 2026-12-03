@@ -41,16 +41,6 @@ test("the workspace owns the entries that name no owner", () => {
   assert.deepEqual(showing(menu), ["Info"]);
 });
 
-test("the foot of the menu is drawn on the last entry that shows", () => {
-  const menu = lay(MARKUP);
-
-  menu.showFor("", "Workspace");
-  const marked = [...menu.querySelectorAll("nx-menu-item[last]")];
-
-  assert.equal(marked.length, 1);
-  assert.equal(marked[0].getAttribute("opens"), "info");
-});
-
 test("an entry with a letter is pressed by that letter", () => {
   const menu = lay(MARKUP);
   menu.showFor("", "Workspace");

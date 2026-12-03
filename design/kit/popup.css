@@ -45,12 +45,12 @@ nx-popup .popup-button:disabled .popup-mark {
 
 /* The list while it is up: a spring-loaded window, which stands above every
    other kind, attention panels and context menus included. Its items are menu
-   entries, which is what NeXTSTEP's were, so menu.css draws them. At least as
-   wide as the button, which place() sets. */
+   entries, which is what NeXTSTEP's were, so menu.css draws them, and their
+   raised edges are the list's edge as they are a menu's. At least as wide as
+   the button, which place() sets. */
 .popup-list {
   position: absolute;
   z-index: 95;
   width: max-content;
-  border: var(--frame-line) solid var(--black);
   background: var(--light);
 }

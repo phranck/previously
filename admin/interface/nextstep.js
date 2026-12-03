@@ -1884,25 +1884,16 @@ class NxMenu extends HTMLElement {
     if (bar) bar.textContent = title;
     this.setAttribute("aria-label", title);
 
-    /** @type {NxMenuItem | null} */
-    let last = null;
     const entries = /** @type {NodeListOf<NxMenuItem>} */ (
       this.querySelectorAll(":scope > nx-menu-item"));
     for (const entry of entries) {
       /* `away` is an entry that is not in this menu at all just now, which is
          the page's to say: an entry about a machine, on a desk where none is
          installed, is a question with no answer. `hidden` stays this menu's
-         own, so the two never write over each other, and an entry that is away
-         is not the last one either. */
-      const belongs = (entry.getAttribute("for") ?? "") === owner
-        && !entry.hasAttribute("away");
-      entry.hidden = !belongs;
-      entry.removeAttribute("last");
-      if (belongs) last = entry;
+         own, so the two never write over each other. */
+      entry.hidden = (entry.getAttribute("for") ?? "") !== owner
+        || entry.hasAttribute("away");
     }
-    /* The foot of the menu is drawn on the last entry that is showing, which
-       is not the last child once some of them are hidden. */
-    last?.setAttribute("last", "");
   }
 
   /**

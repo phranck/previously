@@ -214,19 +214,18 @@
   --window-button: 15px;
   /* A menu, measured off the Workspace menu: never narrower than its 93 px,
      each entry's words 4 px in from its left side and 7 px from its right,
-     which puts their ink 6 px from the frame's outer left edge and 8 px from
-     its outer right one, a shortcut's letter at 11 px, and a picture beside an
-     entry at 16 by 16, 6 px before its words. */
+     which puts their ink 6 px from the menu's outer left edge and 8 px from
+     its outer right one, and a picture beside an entry at 16 by 16, 6 px
+     before its words. A shortcut's letter is set at the entry's own size. */
   --menu-width-min: 93px;
   --entry-inset-start: 4px;
   --entry-inset-end: 7px;
-  --key-size: 11px;
   --mark-size: 16px;
   --mark-gap: 6px;
-  /* A menu entry's edges: a white line along its top, and a shadow along its
-     foot, dark gray with a frame line of black at the very bottom. */
-  --entry-highlight: 1px;
-  --entry-shadow: 2px;
+  /* A menu's title, measured off the Workspace menu: a raised cell like each
+     entry, its white line on top, then a window's black bar of 19 rows and
+     its two rows of shadow, 22 rows in all. */
+  --menu-title: calc(var(--edge-border) + var(--title-height));
   /* How far a menu entry's or a button's line is lifted so its capitals, not
      its line, stand in the middle of its face, as NeXTSTEP's do: 1 px, the
      distance TeX Gyre Heros at the kit's size sets its capitals below its

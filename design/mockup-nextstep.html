@@ -224,19 +224,18 @@
   --window-button: 15px;
   /* A menu, measured off the Workspace menu: never narrower than its 93 px,
      each entry's words 4 px in from its left side and 7 px from its right,
-     which puts their ink 6 px from the frame's outer left edge and 8 px from
-     its outer right one, a shortcut's letter at 11 px, and a picture beside an
-     entry at 16 by 16, 6 px before its words. */
+     which puts their ink 6 px from the menu's outer left edge and 8 px from
+     its outer right one, and a picture beside an entry at 16 by 16, 6 px
+     before its words. A shortcut's letter is set at the entry's own size. */
   --menu-width-min: 93px;
   --entry-inset-start: 4px;
   --entry-inset-end: 7px;
-  --key-size: 11px;
   --mark-size: 16px;
   --mark-gap: 6px;
-  /* A menu entry's edges: a white line along its top, and a shadow along its
-     foot, dark gray with a frame line of black at the very bottom. */
-  --entry-highlight: 1px;
-  --entry-shadow: 2px;
+  /* A menu's title, measured off the Workspace menu: a raised cell like each
+     entry, its white line on top, then a window's black bar of 19 rows and
+     its two rows of shadow, 22 rows in all. */
+  --menu-title: calc(var(--edge-border) + var(--title-height));
   /* How far a menu entry's or a button's line is lifted so its capitals, not
      its line, stand in the middle of its face, as NeXTSTEP's do: 1 px, the
      distance TeX Gyre Heros at the kit's size sets its capitals below its
@@ -368,7 +367,7 @@
   --dimple: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAYAAAAGCAIAAABvrngfAAAAM0lEQVR4nE3KwQkAMAxCUVO6okt+l+whNMSL+FCAbf0AZTvJ1pLUe/R2bT3zn9cBRiUleZsnEf/j3CeDAAAAAElFTkSuQmCC");
   --dock-marks: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA0AAAACCAYAAACDvVapAAAAHUlEQVR4nGNgYGD4D8IgwIAAeMWYwDwUOagKPGIAV9Ea6OGY6DAAAAAASUVORK5CYII=");
   --edge-groove: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNCIgaGVpZ2h0PSIxNCIgdmlld0JveD0iMCAwIDE0IDE0IiBzaGFwZS1yZW5kZXJpbmc9ImNyaXNwRWRnZXMiPgogIDwhLS0gR2VuZXJhdGVkIGJ5IGRlc2lnbi9lZGdlcy5weS4gRG8gbm90IGVkaXQgYnkgaGFuZDogY2hhbmdlIHRoZSBwYXR0ZXJuIHRoZXJlIGFuZCBydW4gaXQuIC0tPgogIDxwYXRoIGZpbGw9IiNmZmZmZmYiIGQ9Ik0xMyAwaDF2MWgtMXpNMSAxaDF2MWgtMXpNMiAxaDF2MWgtMXpNMyAxaDF2MWgtMXpNNCAxaDF2MWgtMXpNNSAxaDF2MWgtMXpNNiAxaDF2MWgtMXpNNyAxaDF2MWgtMXpNOCAxaDF2MWgtMXpNOSAxaDF2MWgtMXpNMTAgMWgxdjFoLTF6TTExIDFoMXYxaC0xek0xMiAxaDF2MWgtMXpNMTMgMWgxdjFoLTF6TTEgMmgxdjFoLTF6TTEzIDJoMXYxaC0xek0xIDNoMXYxaC0xek0xMyAzaDF2MWgtMXpNMSA0aDF2MWgtMXpNMTMgNGgxdjFoLTF6TTEgNWgxdjFoLTF6TTEzIDVoMXYxaC0xek0xIDZoMXYxaC0xek0xMyA2aDF2MWgtMXpNMSA3aDF2MWgtMXpNMTMgN2gxdjFoLTF6TTEgOGgxdjFoLTF6TTEzIDhoMXYxaC0xek0xIDloMXYxaC0xek0xMyA5aDF2MWgtMXpNMSAxMGgxdjFoLTF6TTEzIDEwaDF2MWgtMXpNMSAxMWgxdjFoLTF6TTEzIDExaDF2MWgtMXpNMSAxMmgxdjFoLTF6TTEzIDEyaDF2MWgtMXpNMSAxM2gxdjFoLTF6TTIgMTNoMXYxaC0xek0zIDEzaDF2MWgtMXpNNCAxM2gxdjFoLTF6TTUgMTNoMXYxaC0xek02IDEzaDF2MWgtMXpNNyAxM2gxdjFoLTF6TTggMTNoMXYxaC0xek05IDEzaDF2MWgtMXpNMTAgMTNoMXYxaC0xek0xMSAxM2gxdjFoLTF6TTEyIDEzaDF2MWgtMXpNMTMgMTNoMXYxaC0xeiIvPgogIDxwYXRoIGZpbGw9IiM1NTU1NTUiIGQ9Ik0wIDBoMXYxaC0xek0xIDBoMXYxaC0xek0yIDBoMXYxaC0xek0zIDBoMXYxaC0xek00IDBoMXYxaC0xek01IDBoMXYxaC0xek02IDBoMXYxaC0xek03IDBoMXYxaC0xek04IDBoMXYxaC0xek05IDBoMXYxaC0xek0xMCAwaDF2MWgtMXpNMTEgMGgxdjFoLTF6TTEyIDBoMXYxaC0xek0wIDFoMXYxaC0xek0wIDJoMXYxaC0xek0xMiAyaDF2MWgtMXpNMCAzaDF2MWgtMXpNMTIgM2gxdjFoLTF6TTAgNGgxdjFoLTF6TTEyIDRoMXYxaC0xek0wIDVoMXYxaC0xek0xMiA1aDF2MWgtMXpNMCA2aDF2MWgtMXpNMTIgNmgxdjFoLTF6TTAgN2gxdjFoLTF6TTEyIDdoMXYxaC0xek0wIDhoMXYxaC0xek0xMiA4aDF2MWgtMXpNMCA5aDF2MWgtMXpNMTIgOWgxdjFoLTF6TTAgMTBoMXYxaC0xek0xMiAxMGgxdjFoLTF6TTAgMTFoMXYxaC0xek0xMiAxMWgxdjFoLTF6TTAgMTJoMXYxaC0xek0yIDEyaDF2MWgtMXpNMyAxMmgxdjFoLTF6TTQgMTJoMXYxaC0xek01IDEyaDF2MWgtMXpNNiAxMmgxdjFoLTF6TTcgMTJoMXYxaC0xek04IDEyaDF2MWgtMXpNOSAxMmgxdjFoLTF6TTEwIDEyaDF2MWgtMXpNMTEgMTJoMXYxaC0xek0xMiAxMmgxdjFoLTF6TTAgMTNoMXYxaC0xeiIvPgo8L3N2Zz4K");
-  --edge-raised: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNCIgaGVpZ2h0PSIxNCIgdmlld0JveD0iMCAwIDE0IDE0IiBzaGFwZS1yZW5kZXJpbmc9ImNyaXNwRWRnZXMiPgogIDwhLS0gR2VuZXJhdGVkIGJ5IGRlc2lnbi9lZGdlcy5weS4gRG8gbm90IGVkaXQgYnkgaGFuZDogY2hhbmdlIHRoZSBwYXR0ZXJuIHRoZXJlIGFuZCBydW4gaXQuIC0tPgogIDxwYXRoIGZpbGw9IiNmZmZmZmYiIGQ9Ik0wIDBoMXYxaC0xek0xIDBoMXYxaC0xek0yIDBoMXYxaC0xek0zIDBoMXYxaC0xek00IDBoMXYxaC0xek01IDBoMXYxaC0xek02IDBoMXYxaC0xek03IDBoMXYxaC0xek04IDBoMXYxaC0xek05IDBoMXYxaC0xek0xMCAwaDF2MWgtMXpNMTEgMGgxdjFoLTF6TTEyIDBoMXYxaC0xek0wIDFoMXYxaC0xek0wIDJoMXYxaC0xek0wIDNoMXYxaC0xek0wIDRoMXYxaC0xek0wIDVoMXYxaC0xek0wIDZoMXYxaC0xek0wIDdoMXYxaC0xek0wIDhoMXYxaC0xek0wIDloMXYxaC0xek0wIDEwaDF2MWgtMXpNMCAxMWgxdjFoLTF6TTAgMTJoMXYxaC0xek0wIDEzaDF2MWgtMXoiLz4KICA8cGF0aCBmaWxsPSIjNTU1NTU1IiBkPSJNMTIgMWgxdjFoLTF6TTEyIDJoMXYxaC0xek0xMiAzaDF2MWgtMXpNMTIgNGgxdjFoLTF6TTEyIDVoMXYxaC0xek0xMiA2aDF2MWgtMXpNMTIgN2gxdjFoLTF6TTEyIDhoMXYxaC0xek0xMiA5aDF2MWgtMXpNMTIgMTBoMXYxaC0xek0xMiAxMWgxdjFoLTF6TTEgMTJoMXYxaC0xek0yIDEyaDF2MWgtMXpNMyAxMmgxdjFoLTF6TTQgMTJoMXYxaC0xek01IDEyaDF2MWgtMXpNNiAxMmgxdjFoLTF6TTcgMTJoMXYxaC0xek04IDEyaDF2MWgtMXpNOSAxMmgxdjFoLTF6TTEwIDEyaDF2MWgtMXpNMTEgMTJoMXYxaC0xek0xMiAxMmgxdjFoLTF6Ii8+CiAgPHBhdGggZmlsbD0iIzAwMDAwMCIgZD0iTTEzIDBoMXYxaC0xek0xMyAxaDF2MWgtMXpNMTMgMmgxdjFoLTF6TTEzIDNoMXYxaC0xek0xMyA0aDF2MWgtMXpNMTMgNWgxdjFoLTF6TTEzIDZoMXYxaC0xek0xMyA3aDF2MWgtMXpNMTMgOGgxdjFoLTF6TTEzIDloMXYxaC0xek0xMyAxMGgxdjFoLTF6TTEzIDExaDF2MWgtMXpNMTMgMTJoMXYxaC0xek0xIDEzaDF2MWgtMXpNMiAxM2gxdjFoLTF6TTMgMTNoMXYxaC0xek00IDEzaDF2MWgtMXpNNSAxM2gxdjFoLTF6TTYgMTNoMXYxaC0xek03IDEzaDF2MWgtMXpNOCAxM2gxdjFoLTF6TTkgMTNoMXYxaC0xek0xMCAxM2gxdjFoLTF6TTExIDEzaDF2MWgtMXpNMTIgMTNoMXYxaC0xek0xMyAxM2gxdjFoLTF6Ii8+Cjwvc3ZnPgo=");
+  --edge-raised: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNCIgaGVpZ2h0PSIxNCIgdmlld0JveD0iMCAwIDE0IDE0IiBzaGFwZS1yZW5kZXJpbmc9ImNyaXNwRWRnZXMiPgogIDwhLS0gR2VuZXJhdGVkIGJ5IGRlc2lnbi9lZGdlcy5weS4gRG8gbm90IGVkaXQgYnkgaGFuZDogY2hhbmdlIHRoZSBwYXR0ZXJuIHRoZXJlIGFuZCBydW4gaXQuIC0tPgogIDxwYXRoIGZpbGw9IiNmZmZmZmYiIGQ9Ik0wIDBoMXYxaC0xek0xIDBoMXYxaC0xek0yIDBoMXYxaC0xek0zIDBoMXYxaC0xek00IDBoMXYxaC0xek01IDBoMXYxaC0xek02IDBoMXYxaC0xek03IDBoMXYxaC0xek04IDBoMXYxaC0xek05IDBoMXYxaC0xek0xMCAwaDF2MWgtMXpNMTEgMGgxdjFoLTF6TTEyIDBoMXYxaC0xek0wIDFoMXYxaC0xek0wIDJoMXYxaC0xek0wIDNoMXYxaC0xek0wIDRoMXYxaC0xek0wIDVoMXYxaC0xek0wIDZoMXYxaC0xek0wIDdoMXYxaC0xek0wIDhoMXYxaC0xek0wIDloMXYxaC0xek0wIDEwaDF2MWgtMXpNMCAxMWgxdjFoLTF6TTAgMTJoMXYxaC0xeiIvPgogIDxwYXRoIGZpbGw9IiM1NTU1NTUiIGQ9Ik0xMiAxaDF2MWgtMXpNMTIgMmgxdjFoLTF6TTEyIDNoMXYxaC0xek0xMiA0aDF2MWgtMXpNMTIgNWgxdjFoLTF6TTEyIDZoMXYxaC0xek0xMiA3aDF2MWgtMXpNMTIgOGgxdjFoLTF6TTEyIDloMXYxaC0xek0xMiAxMGgxdjFoLTF6TTEyIDExaDF2MWgtMXpNMSAxMmgxdjFoLTF6TTIgMTJoMXYxaC0xek0zIDEyaDF2MWgtMXpNNCAxMmgxdjFoLTF6TTUgMTJoMXYxaC0xek02IDEyaDF2MWgtMXpNNyAxMmgxdjFoLTF6TTggMTJoMXYxaC0xek05IDEyaDF2MWgtMXpNMTAgMTJoMXYxaC0xek0xMSAxMmgxdjFoLTF6TTEyIDEyaDF2MWgtMXoiLz4KICA8cGF0aCBmaWxsPSIjMDAwMDAwIiBkPSJNMTMgMGgxdjFoLTF6TTEzIDFoMXYxaC0xek0xMyAyaDF2MWgtMXpNMTMgM2gxdjFoLTF6TTEzIDRoMXYxaC0xek0xMyA1aDF2MWgtMXpNMTMgNmgxdjFoLTF6TTEzIDdoMXYxaC0xek0xMyA4aDF2MWgtMXpNMTMgOWgxdjFoLTF6TTEzIDEwaDF2MWgtMXpNMTMgMTFoMXYxaC0xek0xMyAxMmgxdjFoLTF6TTAgMTNoMXYxaC0xek0xIDEzaDF2MWgtMXpNMiAxM2gxdjFoLTF6TTMgMTNoMXYxaC0xek00IDEzaDF2MWgtMXpNNSAxM2gxdjFoLTF6TTYgMTNoMXYxaC0xek03IDEzaDF2MWgtMXpNOCAxM2gxdjFoLTF6TTkgMTNoMXYxaC0xek0xMCAxM2gxdjFoLTF6TTExIDEzaDF2MWgtMXpNMTIgMTNoMXYxaC0xek0xMyAxM2gxdjFoLTF6Ii8+Cjwvc3ZnPgo=");
   --edge-slot: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNCIgaGVpZ2h0PSIxNCIgdmlld0JveD0iMCAwIDE0IDE0IiBzaGFwZS1yZW5kZXJpbmc9ImNyaXNwRWRnZXMiPgogIDwhLS0gR2VuZXJhdGVkIGJ5IGRlc2lnbi9lZGdlcy5weS4gRG8gbm90IGVkaXQgYnkgaGFuZDogY2hhbmdlIHRoZSBwYXR0ZXJuIHRoZXJlIGFuZCBydW4gaXQuIC0tPgogIDxwYXRoIGZpbGw9IiNmZmZmZmYiIGQ9Ik0xMyAxaDF2MWgtMXpNMTMgMmgxdjFoLTF6TTEzIDNoMXYxaC0xek0xMyA0aDF2MWgtMXpNMTMgNWgxdjFoLTF6TTEzIDZoMXYxaC0xek0xMyA3aDF2MWgtMXpNMTMgOGgxdjFoLTF6TTEzIDloMXYxaC0xek0xMyAxMGgxdjFoLTF6TTEzIDExaDF2MWgtMXpNMTMgMTJoMXYxaC0xek0xIDEzaDF2MWgtMXpNMiAxM2gxdjFoLTF6TTMgMTNoMXYxaC0xek00IDEzaDF2MWgtMXpNNSAxM2gxdjFoLTF6TTYgMTNoMXYxaC0xek03IDEzaDF2MWgtMXpNOCAxM2gxdjFoLTF6TTkgMTNoMXYxaC0xek0xMCAxM2gxdjFoLTF6TTExIDEzaDF2MWgtMXpNMTIgMTNoMXYxaC0xek0xMyAxM2gxdjFoLTF6Ii8+CiAgPHBhdGggZmlsbD0iIzAwMDAwMCIgZD0iTTAgMGgxdjFoLTF6TTEgMGgxdjFoLTF6TTIgMGgxdjFoLTF6TTMgMGgxdjFoLTF6TTQgMGgxdjFoLTF6TTUgMGgxdjFoLTF6TTYgMGgxdjFoLTF6TTcgMGgxdjFoLTF6TTggMGgxdjFoLTF6TTkgMGgxdjFoLTF6TTEwIDBoMXYxaC0xek0xMSAwaDF2MWgtMXpNMTIgMGgxdjFoLTF6TTEzIDBoMXYxaC0xek0wIDFoMXYxaC0xek0wIDJoMXYxaC0xek0wIDNoMXYxaC0xek0wIDRoMXYxaC0xek0wIDVoMXYxaC0xek0wIDZoMXYxaC0xek0wIDdoMXYxaC0xek0wIDhoMXYxaC0xek0wIDloMXYxaC0xek0wIDEwaDF2MWgtMXpNMCAxMWgxdjFoLTF6TTAgMTJoMXYxaC0xek0wIDEzaDF2MWgtMXoiLz4KPC9zdmc+Cg==");
   --edge-sunken: url("data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNCIgaGVpZ2h0PSIxNCIgdmlld0JveD0iMCAwIDE0IDE0IiBzaGFwZS1yZW5kZXJpbmc9ImNyaXNwRWRnZXMiPgogIDwhLS0gR2VuZXJhdGVkIGJ5IGRlc2lnbi9lZGdlcy5weS4gRG8gbm90IGVkaXQgYnkgaGFuZDogY2hhbmdlIHRoZSBwYXR0ZXJuIHRoZXJlIGFuZCBydW4gaXQuIC0tPgogIDxwYXRoIGZpbGw9IiNmZmZmZmYiIGQ9Ik0xMyAwaDF2MWgtMXpNMTMgMWgxdjFoLTF6TTEzIDJoMXYxaC0xek0xMyAzaDF2MWgtMXpNMTMgNGgxdjFoLTF6TTEzIDVoMXYxaC0xek0xMyA2aDF2MWgtMXpNMTMgN2gxdjFoLTF6TTEzIDhoMXYxaC0xek0xMyA5aDF2MWgtMXpNMTMgMTBoMXYxaC0xek0xMyAxMWgxdjFoLTF6TTEzIDEyaDF2MWgtMXpNMSAxM2gxdjFoLTF6TTIgMTNoMXYxaC0xek0zIDEzaDF2MWgtMXpNNCAxM2gxdjFoLTF6TTUgMTNoMXYxaC0xek02IDEzaDF2MWgtMXpNNyAxM2gxdjFoLTF6TTggMTNoMXYxaC0xek05IDEzaDF2MWgtMXpNMTAgMTNoMXYxaC0xek0xMSAxM2gxdjFoLTF6TTEyIDEzaDF2MWgtMXpNMTMgMTNoMXYxaC0xeiIvPgogIDxwYXRoIGZpbGw9IiM1NTU1NTUiIGQ9Ik0wIDBoMXYxaC0xek0xIDBoMXYxaC0xek0yIDBoMXYxaC0xek0zIDBoMXYxaC0xek00IDBoMXYxaC0xek01IDBoMXYxaC0xek02IDBoMXYxaC0xek03IDBoMXYxaC0xek04IDBoMXYxaC0xek05IDBoMXYxaC0xek0xMCAwaDF2MWgtMXpNMTEgMGgxdjFoLTF6TTEyIDBoMXYxaC0xek0wIDFoMXYxaC0xek0wIDJoMXYxaC0xek0wIDNoMXYxaC0xek0wIDRoMXYxaC0xek0wIDVoMXYxaC0xek0wIDZoMXYxaC0xek0wIDdoMXYxaC0xek0wIDhoMXYxaC0xek0wIDloMXYxaC0xek0wIDEwaDF2MWgtMXpNMCAxMWgxdjFoLTF6TTAgMTJoMXYxaC0xek0wIDEzaDF2MWgtMXoiLz4KICA8cGF0aCBmaWxsPSIjMDAwMDAwIiBkPSJNMSAxaDF2MWgtMXpNMiAxaDF2MWgtMXpNMyAxaDF2MWgtMXpNNCAxaDF2MWgtMXpNNSAxaDF2MWgtMXpNNiAxaDF2MWgtMXpNNyAxaDF2MWgtMXpNOCAxaDF2MWgtMXpNOSAxaDF2MWgtMXpNMTAgMWgxdjFoLTF6TTExIDFoMXYxaC0xek0xMiAxaDF2MWgtMXpNMSAyaDF2MWgtMXpNMSAzaDF2MWgtMXpNMSA0aDF2MWgtMXpNMSA1aDF2MWgtMXpNMSA2aDF2MWgtMXpNMSA3aDF2MWgtMXpNMSA4aDF2MWgtMXpNMSA5aDF2MWgtMXpNMSAxMGgxdjFoLTF6TTEgMTFoMXYxaC0xek0xIDEyaDF2MWgtMXoiLz4KPC9zdmc+Cg==");
   --floppy: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAYAAABXAvmHAAAEkElEQVR4nOVa63HbMAxGel2AK2gFdwRlBHmEeAR5hGqEeARrBY0QjWCtwBHS4wMgAEGyc40t94ofZkhJJIAPIB4twD9OL3xyuVw+8W8PAMNpgl1dpYlLi3VTfTsT+/0emqaB3W5Ha3hkfP56gHEaBK9IP4n5j8vn4dABeAfgfNxhGE/QjG2ep/W6eYdxmgCm8Ep6b0o/aR4ovhp+MhNZeBzxCMjzcRyhrhvY7w/ieXkl7huU+7IoQPgon8xOCH/6yEwcUSfxFQ+eCeHZifG9Ko+Qvns9/BIHB403TQtQpfPi+Zx5NoafalfDNA4zIUiAxFpgljET1iNTSQgSyuPzFc3jdwRDYhrpfD5DPwy0LyKSj8gIZOXlsap2ME1jEGIPAH147we3Oa0JkiwjQIvZbKIcdCLTvEPzYaNBLrxcubQ/IVv4Cd8lfSQhilckfQgBUGNkBpkvxJIjQDaPSKDmcZ9sNsg8CakFcKj58H7eCjWfbb/M8Q1JBQGUXCGAmk9MSB9Y1Xz2AfQhmxzbn8DO63nMGjIQkAKQxXDb1z6QNXCT5g3kNPls2+gDqHH0xbRf1pgYLQRIsxIR0wfWNM9G8qklH/Doc27R5hPLnJklBITm/aoPXLP54ktFswsSgPSBORKkXn8NAW7zzPEsH1izea35r/gAcM0L5MpVrEnGAWbrQsOGLet7np4zxIh552MMCHf/mg8Au32E5hmiiwLwOIDBgyTjzMTrr0RYy+b57YPzt7aFcZjKbYNByhUfkLcNO58s2a0gQLafIx/YPtD3PRyPRzvm/8XoihqZ5ktwKAhLASiv+LhcPo/7joIGCjGMPby/n+cJ1jfPu64zbZwsKCM3TSPkVCJQL3xARMD8cV01cDr1CnZLkxJ5Bp5Sih5BKnVB80vxRMSBtGkZy22Ah7DbQQlBtixsFjXHbRxH654HYfM8PM/ikBbAykHE/Tsb9a2T1vk9LnOZ/BxH854H2p/nZnQhXIsDHE4RiVllIuKCGPk+RkTF+CLueVjUvI4joh5hpHyAFRFpu/jxMMXU+2HkIcTFXWberlNmAsw0Hykx39StCEoiLtxp3rzt4HjoJAIUL1ZyIW7r45iYl/ewe8i8P43w9rud+dKVmljbvKyJ26a9S1cCaegn6PqO2byqT4ycUNUD+rYpOc+9mQ8U9g/nUC5lZMnr9YC+bfJSEP/ezCPFczQCnL91HygI6HrgoeQ0AjpXWqwHrHvdjoB3Jc8QiAtGxF7ygZL/5/WFPPxhCEDi68aaWFdULHXcGAG42pVQlc+z+MDXamKjM7e9D/jVmlj6gLb9Z/ABHxbmORCS3Rs1+kJbIQC8U7caiY18/il8wBe+LDOye6O8EtvaB9wXcqF5b/JJfMBhonpLTSwqqe19wDME3E01sejHb+8Djmpiux6Y50KiH/8sPuBUr3QtF8ojrT+DD4DuYqzUA2afZmMEHOtqXK8H0g6yyt/aB+AWBBb68dv7gLf7SLqoH4fQNPXYPCUa+lPs7afmK+uyppPuNPepHzX0sxpdk/X/D8q/Rj8/9T+sxQ0Ygf+W/gBvb/whClfymwAAAABJRU5ErkJggg==");
@@ -651,9 +650,11 @@ nx-window .resizer .middle { flex: 1; }
 
 /* --- nx-menu ------------------------------------------------------------ */
 
-/* The menu sits in a black outline, and every entry carries its own light on
-   top and its own shadow underneath. That three-line divider is the whole
-   grammar of the look, so it is written once and reused. */
+/* The menu is a column of raised cells, the title's and every entry's, as
+   NeXTSTEP's Workspace menu is: white along each cell's top and left, and
+   along its foot and right a dark gray line inside a black one. The cells
+   stand edge to edge, so the black foot of one meets the white top of the
+   next, and the menu has no frame of its own. */
 nx-menu {
   position: absolute;
   display: block;
@@ -665,7 +666,6 @@ nx-menu {
   min-width: var(--menu-width-min);
   width: max-content;
   z-index: 60;
-  border: var(--frame-line) solid var(--black);
   background: var(--light);
 }
 
@@ -675,14 +675,17 @@ nx-menu-item {
   display: flex;
   align-items: center;
   padding: 0 var(--entry-inset-end) 0 var(--entry-inset-start);
+  border: var(--edge-border) solid;
+  border-image: var(--raised);
 }
 
 nx-menu .title {
+  height: var(--menu-title);
   background: var(--black);
   color: var(--white);
   font-weight: bold;
   cursor: move;
-  /* One line, whatever it says. The bar is one row tall, so a title that
+  /* One line, whatever it says. The bar holds one line, so a title that
      wraps writes its second line over the first entry, and the name of a
      thing is exactly what runs long: a file's name is as long as somebody
      made it. */
@@ -690,7 +693,10 @@ nx-menu .title {
   overflow: hidden;
   text-overflow: ellipsis;
   display: block;
-  line-height: var(--row);
+  /* The line is as tall as the bar's black, right under the edge's white
+     line, which puts the bold capitals in the middle of the black, on the
+     rows the Workspace menu's stand on. */
+  line-height: var(--title-bar);
   padding: 0 var(--entry-inset-end) 0 var(--entry-inset-start);
   /* And it has no say in how wide the menu is. A title is the name of a
      thing, which can be any length, while the entries are what the menu is
@@ -708,47 +714,36 @@ nx-menu-item {
   /* One line each. An entry is one row tall, so a wrapped one writes over the
      entry below it. */
   white-space: nowrap;
-  border-top: var(--entry-highlight) solid var(--white);
-  /* One pixel of black at the very bottom, one of gray above it. CSS paints
-     the first shadow listed on top, so the black one comes first. */
-  box-shadow: inset 0 calc(-1 * var(--frame-line)) 0 var(--black),
-              inset 0 calc(-1 * var(--entry-shadow)) 0 var(--dark);
-  /* The line is centered over the face rather than the whole entry, since the
-     shadow takes no room of its own, and lifted by --cap-lift, so
-     centering it shortens the box by twice that at its foot. */
-  padding-bottom: calc(var(--entry-shadow) + 2 * var(--cap-lift));
+  /* The line is centered over the face rather than the whole entry, so the
+     padding along its foot takes the edge's inner line, which lies on the
+     padding, and twice the --cap-lift the line is lifted by. */
+  padding-bottom: calc(var(--edge-border) + 2 * var(--cap-lift));
   cursor: default;
 }
-nx-menu-item:last-child,
-nx-menu-item[last] { box-shadow: none; }
 
-/* The entry under the pointer takes the white a selection takes elsewhere in
-   here, and holding the mouse on it inverts it. Two steps rather than one, so
-   the pointer says where it is and the press says what is about to happen.
+/* The entry under the pointer is lit white, so the pointer says where it is
+   before anything is pressed (#55): NeXTSTEP lit nothing on hover, but it
+   had one pointer and no trackpad. The entry being pressed is lit the same
+   way: its face turns white and its words stay black, as NeXTSTEP lights a
+   command. */
+nx-menu-item:hover,
+nx-menu-item:active { background: var(--white); }
 
-   NeXTSTEP itself did only the second, and lit nothing on hover. It also had
-   one pointer and no trackpad. */
-nx-menu-item:hover { background: var(--white); }
-nx-menu-item:active { background: var(--black); color: var(--white); }
-
-/* The entry the keyboard is on takes the same white as the one under the
-   pointer, because both say where the hand is, and no ring: a ring round one
-   row of a column reads as a second kind of mark the menu does not have. In a
-   pop-up list the item the keyboard is on is lit instead, as the one under
-   the held mouse is, which popup.js does. */
+/* The entry the keyboard is on is lit the same way, because it is the one
+   Enter would press, and it wears no ring: a ring round one row of a column
+   reads as a second kind of mark the menu does not have. */
 nx-menu-item:focus { outline: none; }
 nx-menu-item:focus-visible { background: var(--white); }
 
 /* An entry of a pop-up list, which popup.js builds out of these entries
    because NeXTSTEP drew its pop-up lists as menus. The mouse is already down
-   there, so the entry under it is the one being pressed, and it is drawn the
-   way a pressed entry is. */
-nx-menu-item[lit] { background: var(--black); color: var(--white); }
+   there, so the entry under it is the one being pressed, and it is lit as a
+   pressed entry is. */
+nx-menu-item[lit] { background: var(--white); }
 
 /* An entry that would do nothing. The lettering grays and the entry stays in
    place, so the menu keeps its shape and a reader sees that the thing exists
-   and is not available now. Nothing lights under the pointer, because nothing
-   would happen. */
+   and is not available now. Nothing lights, because nothing would happen. */
 nx-menu-item[disabled] { color: var(--dark); }
 nx-menu-item[disabled]:hover,
 nx-menu-item[disabled]:focus-visible,
@@ -777,7 +772,7 @@ nx-menu[context] .title { cursor: default; }
 
 /* Pushed to the right edge on its own, so an entry carrying a picture keeps
    the picture and its words together on the left. */
-nx-menu-item .key { font-size: var(--key-size); margin-left: auto; }
+nx-menu-item .key { margin-left: auto; }
 
 /* --- nx-popup ----------------------------------------------------------- */
 
@@ -826,13 +821,13 @@ nx-popup .popup-button:disabled .popup-mark {
 
 /* The list while it is up: a spring-loaded window, which stands above every
    other kind, attention panels and context menus included. Its items are menu
-   entries, which is what NeXTSTEP's were, so menu.css draws them. At least as
-   wide as the button, which place() sets. */
+   entries, which is what NeXTSTEP's were, so menu.css draws them, and their
+   raised edges are the list's edge as they are a menu's. At least as wide as
+   the button, which place() sets. */
 .popup-list {
   position: absolute;
   z-index: 95;
   width: max-content;
-  border: var(--frame-line) solid var(--black);
   background: var(--light);
 }
 
@@ -4320,25 +4315,16 @@ class NxMenu extends HTMLElement {
     if (bar) bar.textContent = title;
     this.setAttribute("aria-label", title);
 
-    /** @type {NxMenuItem | null} */
-    let last = null;
     const entries = /** @type {NodeListOf<NxMenuItem>} */ (
       this.querySelectorAll(":scope > nx-menu-item"));
     for (const entry of entries) {
       /* `away` is an entry that is not in this menu at all just now, which is
          the page's to say: an entry about a machine, on a desk where none is
          installed, is a question with no answer. `hidden` stays this menu's
-         own, so the two never write over each other, and an entry that is away
-         is not the last one either. */
-      const belongs = (entry.getAttribute("for") ?? "") === owner
-        && !entry.hasAttribute("away");
-      entry.hidden = !belongs;
-      entry.removeAttribute("last");
-      if (belongs) last = entry;
+         own, so the two never write over each other. */
+      entry.hidden = (entry.getAttribute("for") ?? "") !== owner
+        || entry.hasAttribute("away");
     }
-    /* The foot of the menu is drawn on the last entry that is showing, which
-       is not the last child once some of them are hidden. */
-    last?.setAttribute("last", "");
   }
 
   /**

@@ -1,8 +1,10 @@
 /* --- nx-menu ------------------------------------------------------------ */
 
-/* The menu sits in a black outline, and every entry carries its own light on
-   top and its own shadow underneath. That three-line divider is the whole
-   grammar of the look, so it is written once and reused. */
+/* The menu is a column of raised cells, the title's and every entry's, as
+   NeXTSTEP's Workspace menu is: white along each cell's top and left, and
+   along its foot and right a dark gray line inside a black one. The cells
+   stand edge to edge, so the black foot of one meets the white top of the
+   next, and the menu has no frame of its own. */
 nx-menu {
   position: absolute;
   display: block;
@@ -14,7 +16,6 @@ nx-menu {
   min-width: var(--menu-width-min);
   width: max-content;
   z-index: 60;
-  border: var(--frame-line) solid var(--black);
   background: var(--light);
 }
 
@@ -24,14 +25,17 @@ nx-menu-item {
   display: flex;
   align-items: center;
   padding: 0 var(--entry-inset-end) 0 var(--entry-inset-start);
+  border: var(--edge-border) solid;
+  border-image: var(--raised);
 }
 
 nx-menu .title {
+  height: var(--menu-title);
   background: var(--black);
   color: var(--white);
   font-weight: bold;
   cursor: move;
-  /* One line, whatever it says. The bar is one row tall, so a title that
+  /* One line, whatever it says. The bar holds one line, so a title that
      wraps writes its second line over the first entry, and the name of a
      thing is exactly what runs long: a file's name is as long as somebody
      made it. */
@@ -39,7 +43,10 @@ nx-menu .title {
   overflow: hidden;
   text-overflow: ellipsis;
   display: block;
-  line-height: var(--row);
+  /* The line is as tall as the bar's black, right under the edge's white
+     line, which puts the bold capitals in the middle of the black, on the
+     rows the Workspace menu's stand on. */
+  line-height: var(--title-bar);
   padding: 0 var(--entry-inset-end) 0 var(--entry-inset-start);
   /* And it has no say in how wide the menu is. A title is the name of a
      thing, which can be any length, while the entries are what the menu is
@@ -57,47 +64,36 @@ nx-menu-item {
   /* One line each. An entry is one row tall, so a wrapped one writes over the
      entry below it. */
   white-space: nowrap;
-  border-top: var(--entry-highlight) solid var(--white);
-  /* One pixel of black at the very bottom, one of gray above it. CSS paints
-     the first shadow listed on top, so the black one comes first. */
-  box-shadow: inset 0 calc(-1 * var(--frame-line)) 0 var(--black),
-              inset 0 calc(-1 * var(--entry-shadow)) 0 var(--dark);
-  /* The line is centered over the face rather than the whole entry, since the
-     shadow takes no room of its own, and lifted by --cap-lift, so
-     centering it shortens the box by twice that at its foot. */
-  padding-bottom: calc(var(--entry-shadow) + 2 * var(--cap-lift));
+  /* The line is centered over the face rather than the whole entry, so the
+     padding along its foot takes the edge's inner line, which lies on the
+     padding, and twice the --cap-lift the line is lifted by. */
+  padding-bottom: calc(var(--edge-border) + 2 * var(--cap-lift));
   cursor: default;
 }
-nx-menu-item:last-child,
-nx-menu-item[last] { box-shadow: none; }
 
-/* The entry under the pointer takes the white a selection takes elsewhere in
-   here, and holding the mouse on it inverts it. Two steps rather than one, so
-   the pointer says where it is and the press says what is about to happen.
+/* The entry under the pointer is lit white, so the pointer says where it is
+   before anything is pressed (#55): NeXTSTEP lit nothing on hover, but it
+   had one pointer and no trackpad. The entry being pressed is lit the same
+   way: its face turns white and its words stay black, as NeXTSTEP lights a
+   command. */
+nx-menu-item:hover,
+nx-menu-item:active { background: var(--white); }
 
-   NeXTSTEP itself did only the second, and lit nothing on hover. It also had
-   one pointer and no trackpad. */
-nx-menu-item:hover { background: var(--white); }
-nx-menu-item:active { background: var(--black); color: var(--white); }
-
-/* The entry the keyboard is on takes the same white as the one under the
-   pointer, because both say where the hand is, and no ring: a ring round one
-   row of a column reads as a second kind of mark the menu does not have. In a
-   pop-up list the item the keyboard is on is lit instead, as the one under
-   the held mouse is, which popup.js does. */
+/* The entry the keyboard is on is lit the same way, because it is the one
+   Enter would press, and it wears no ring: a ring round one row of a column
+   reads as a second kind of mark the menu does not have. */
 nx-menu-item:focus { outline: none; }
 nx-menu-item:focus-visible { background: var(--white); }
 
 /* An entry of a pop-up list, which popup.js builds out of these entries
    because NeXTSTEP drew its pop-up lists as menus. The mouse is already down
-   there, so the entry under it is the one being pressed, and it is drawn the
-   way a pressed entry is. */
-nx-menu-item[lit] { background: var(--black); color: var(--white); }
+   there, so the entry under it is the one being pressed, and it is lit as a
+   pressed entry is. */
+nx-menu-item[lit] { background: var(--white); }
 
 /* An entry that would do nothing. The lettering grays and the entry stays in
    place, so the menu keeps its shape and a reader sees that the thing exists
-   and is not available now. Nothing lights under the pointer, because nothing
-   would happen. */
+   and is not available now. Nothing lights, because nothing would happen. */
 nx-menu-item[disabled] { color: var(--dark); }
 nx-menu-item[disabled]:hover,
 nx-menu-item[disabled]:focus-visible,
@@ -126,5 +122,4 @@ nx-menu[context] .title { cursor: default; }
 
 /* Pushed to the right edge on its own, so an entry carrying a picture keeps
    the picture and its words together on the left. */
-nx-menu-item .key { font-size: var(--key-size); margin-left: auto; }
-
+nx-menu-item .key { margin-left: auto; }
