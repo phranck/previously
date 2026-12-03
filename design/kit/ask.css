@@ -44,13 +44,8 @@ nx-ask .panel {
   flex-direction: column;
 }
 nx-ask .titlebar {
-  height: var(--title-height);
   display: flex;
   align-items: center;
-  padding: 0 var(--title-inset) var(--title-shadow);
-  margin: var(--title-ledge) var(--title-ledge) 0;
-  color: var(--white);
-  background: var(--title-active);
 }
 /* The row the panel names itself in, and the groove under it.
 

@@ -47,13 +47,9 @@ nx-notification[leaving] { visibility: hidden; }
 /* The empty title bar of an attention panel, with the window's own close
    button at its right, because a notification is closed where a window is. */
 nx-notification .titlebar {
-  height: var(--title-height);
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  padding: 0 var(--title-inset) var(--title-shadow);
-  margin: var(--title-ledge) var(--title-ledge) 0;
-  background: var(--title-active);
 }
 nx-notification .close {
   width: var(--window-button);

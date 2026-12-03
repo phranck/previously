@@ -60,7 +60,7 @@ nx-tile {
   border-width: var(--tile-bevel);
   box-shadow: none;
   /* The face runs diagonally, not down. Measured at the four corners of a tile
-     it reads #aaaaaa top left and #555555 bottom right, with the other two
+     it reads the light gray top left and the dark gray bottom right, with the other two
      corners landing between them. */
   background: linear-gradient(135deg, var(--light), var(--dark));
 }

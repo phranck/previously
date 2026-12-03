@@ -2,7 +2,7 @@
 
 /* NeXTSTEP put its scroller on the left of the view, and both its arrows at
    the bottom rather than one at either end. The trough is a one-pixel checker
-   of #555555 and #aaaaaa, which reads as a gray halfway between them and is
+   of the dark and the light gray, which reads as a gray halfway between them and is
    how a machine with four grays drew a fifth.
 
    Every sunken surface that could ever scroll goes inside one of these. That
