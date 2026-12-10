@@ -110,8 +110,8 @@ PREVIEW_ICON = "tiff"
 
 #: And what a picture wears, by its format. NeXTSTEP had no generic icon for a
 #: picture: it drew one per format, a sheet with the name across the top and
-#: the kind of content underneath. There was no PNG then, so design/makepng.py
-#: draws that one in the same manner out of the same sheet.
+#: the kind of content underneath. There was no PNG then, so
+#: previously-admin/design/makepng.py draws that one in the same manner out of the same sheet.
 PICTURE_ICONS = {".png": "png", ".tiff": "tiff", ".tif": "tiff"}
 
 #: And what anything else in a folder wears: a sheet with lines on it, which is

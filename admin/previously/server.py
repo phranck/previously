@@ -55,8 +55,13 @@ VERSION = _packaged_as() or RELEASE
 #: one thing, so anything past this is not this interface talking.
 LARGEST_BODY = 64 * 1024
 
-#: Where the browser's files live, beside the package rather than inside it.
-WEB_ROOT = pathlib.Path(__file__).resolve().parent.parent / "web"
+#: Where the browser's files live. A package puts them beside the service
+#: (`packaging/build.py`), and a checkout serves them out of the submodule
+#: previously-admin at the root of the repository, which nothing copies.
+BESIDE = pathlib.Path(__file__).resolve().parent.parent
+PACKAGED_WEB = BESIDE / "web"
+CHECKOUT_WEB = BESIDE.parent / "previously-admin" / "web"
+WEB_ROOT = PACKAGED_WEB if PACKAGED_WEB.is_dir() else CHECKOUT_WEB
 
 #: What a POST may ask of the emulator, each called with the service's
 #: settings. A map rather than a chain of comparisons, so the set of things

@@ -538,7 +538,7 @@ def test_the_package_brings_the_x_server_previous_draws_through(build):
 
 
 def test_the_package_carries_the_pictures_pixel_for_pixel(build, tmp_path):
-    """Each TGA is written from the PNG design/mark.py fetches, and the drawer
+    """Each TGA is written from the PNG packaging/splashes.py fetches, and the drawer
     reads it back. Every pixel has to arrive as the PNG holds it, turned from
     red, green and blue into the blue, green and red a TGA stores."""
     from previously import png, splash

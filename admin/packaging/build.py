@@ -31,6 +31,10 @@ import sys
 HERE = pathlib.Path(__file__).resolve().parent
 ADMIN = HERE.parent
 
+#: The interface the service serves, as the submodule previously-admin at the
+#: root of this repository builds it.
+WEB = ADMIN.parent / "previously-admin" / "web"
+
 # The boot picture is read with the service's own PNG reader, which is the
 # standard library and nothing else, so the build needs no image library. The
 # scripts for the initramfs take the names of what they read from the drawer
@@ -157,8 +161,8 @@ CURSOR_SIZE = 24
 
 #: The pictures the Pi shows while it starts and while it shuts down, a pair
 #: for every board the admin knows, by where the package keeps each as the TGA
-#: previously/splash.py draws from, and the PNG design/mark.py fetches from
-#: previous.li for it. The names are `splash.stems()`. Beside this script
+#: previously/splash.py draws from, and the PNG packaging/splashes.py fetches
+#: from previous.li for it. The names are `splash.stems()`. Beside this script
 #: rather than among the interface's pictures, because the admin does not show
 #: them and serves nothing it does not show.
 SPLASHES = {"%s/%s.tga" % (str(splash.PICTURE_DIRECTORY).lstrip("/"), stem): HERE / (stem + ".png")
@@ -669,7 +673,7 @@ def lay_out(into):
     # test run left and has no business in a package.
     shutil.copytree(ADMIN / NAME, into / LIB / NAME,
                     ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
-    shutil.copytree(ADMIN / "web", into / LIB / "web",
+    shutil.copytree(WEB, into / LIB / "web",
                     ignore=shutil.ignore_patterns("__pycache__"))
 
     # What this build is called, beside the modules that report it. Written

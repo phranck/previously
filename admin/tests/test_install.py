@@ -19,7 +19,7 @@ import pytest
 
 from previously import kiosk, setup, systems
 from previously.settings import DEFAULTS
-from test_strings import catalogue
+from conftest import catalogue
 
 SCRIPT_PATH = pathlib.Path(__file__).resolve().parent.parent.parent / "install.sh"
 SCRIPT = SCRIPT_PATH.read_text(encoding="utf-8")
@@ -152,6 +152,8 @@ STAND_INS = {
     "curl": 'while [ $# -gt 0 ]; do\n'
             '  if [ "$1" = -o ]; then shift; echo package > "$1"; fi\n'
             '  shift\ndone\n',
+    # Records what it was asked to fetch, which is the submodule.
+    "git": 'echo "git $*" >> "$STATE/built"\n',
     # Records what it was asked to build, and fails on a Pi with no compiler.
     "make": 'echo "make $*" >> "$STATE/built"\n[ ! -f "$STATE/no-compiler" ]\n',
     # One answer per call, out of $STATE/states, and inactive once they run out.
@@ -274,12 +276,16 @@ def test_a_second_run_leaves_a_current_admin_tool_alone(tmp_path):
     assert apt == []
 
 
-def checkout(tmp_path):
+def checkout(tmp_path, interface=True):
     """Lays a checkout out beside the script, as on a Pi that runs it from one.
 
     @param tmp_path - Where the script is, and so where it looks for the checkout.
+    @param interface - Whether the submodule previously-admin holds what the
+      package serves, which a clone made without its submodules leaves out.
     @returns pathlib.Path, the directory the library is built in.
     """
+    if interface:
+        (tmp_path / "previously-admin" / "web").mkdir(parents=True)
     packaging = tmp_path / "admin" / "packaging"
     packaging.mkdir(parents=True)
     (packaging / "build.py").write_text(
@@ -301,6 +307,19 @@ def test_a_checkout_builds_the_library_before_the_package(tmp_path):
     assert ran.stdout.splitlines() == ["previously.deb"]
     assert (tmp_path / "state" / "built").read_text(encoding="utf-8").splitlines() \
         == ["make -C %s pixel-exact.so" % display, "package"]
+
+
+def test_a_checkout_without_the_interface_fetches_it_first(tmp_path):
+    """The package serves the submodule previously-admin, and a clone made
+    without its submodules has an empty folder there."""
+    display = checkout(tmp_path, interface=False)
+
+    ran, _ = with_the_script(tmp_path, 'fetch_admin_package; echo "$ADMIN_PACKAGE"')
+
+    assert ran.stdout.splitlines() == ["previously.deb"]
+    assert (tmp_path / "state" / "built").read_text(encoding="utf-8").splitlines() \
+        == ["git -C %s submodule update --init" % display.parent.parent,
+            "make -C %s pixel-exact.so" % display, "package"]
 
 
 def test_a_checkout_on_a_pi_without_a_compiler_names_what_it_needs(tmp_path):

@@ -28,13 +28,18 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The interface, which the submodule previously-admin holds and the
+          # tests hold this service to.
+          submodules: true
 
-      # The Node the interface is checked with, which .nvmrc names for every
-      # machine that checks it, so the runner does not decide it by whatever
-      # its image happens to carry.
+      # The Node the interface's modules run under in the tests that read
+      # words and Markdown the way the page does, which previously-admin's
+      # .nvmrc names, so the runner does not decide it by whatever its image
+      # happens to carry.
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version-file: .nvmrc
+          node-version-file: previously-admin/.nvmrc
 
       # The Python the Pi runs, which .python-version names, because the
       # runner's own is newer and code that needs a newer one fails on the Pi.
@@ -46,15 +51,6 @@ jobs:
         working-directory: admin
         run: |
           python3 -m pip install --quiet -r requirements-check.txt
-          # What the browser gets is committed and is built with this. Without
-          # it here, the test that holds those files to their sources skips
-          # rather than fails, and a stale bundle would be packaged and shipped.
-          npm install --global --silent esbuild
-          # And the linter for the other half of this repository, which flake8
-          # cannot see. It matters most where the interface imports: a name
-          # that is not imported bundles without a word and fails when
-          # somebody presses the thing that needs it.
-          npm install --silent
           # Every test named and timed, because a test that waits here and not
           # on a laptop is waiting for something this machine does not have,
           # and a suite that stops without saying which test it stopped in says

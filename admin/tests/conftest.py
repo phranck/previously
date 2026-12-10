@@ -125,10 +125,14 @@ def terminal_helper():
     return TERMINAL_HELPER
 
 
+#: The admin interface this service serves, the submodule previously-admin at
+#: the root of this repository, pinned to a tag of phranck/previously-admin.
+SHARED = ADMIN.parent / "previously-admin"
+
 #: Where the interface is written, which is not where it is served from. The
 #: tests read the sources, because that is what somebody edits; what ships is
-#: built out of them and is held to them by test_web.py.
-INTERFACE = ADMIN / "interface"
+#: built out of them, and previously-admin's own tests hold the two together.
+INTERFACE = SHARED / "interface"
 
 #: Every language the interface speaks, by the name of its catalog, English
 #: first because it is the one the others are measured against.

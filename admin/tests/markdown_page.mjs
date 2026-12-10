@@ -53,7 +53,7 @@ function written(node, depth = 0) {
           ...node.children.map((child) => written(child, depth + 1))].join("\n");
 }
 
-const here = new URL("../interface/app/markdown.js", import.meta.url);
+const here = new URL("../../previously-admin/interface/app/markdown.js", import.meta.url);
 const { render } = await import(here.href);
 
 /* The notes arrive on stdin rather than as an argument, because they carry

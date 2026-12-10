@@ -12,7 +12,7 @@
 
 globalThis.localStorage = { getItem: () => null, setItem() {} };
 
-const here = new URL("../interface/app/words.js", import.meta.url);
+const here = new URL("../../previously-admin/interface/app/words.js", import.meta.url);
 const words = await import(here.href);
 
 const sent = [];
