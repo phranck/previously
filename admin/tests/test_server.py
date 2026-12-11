@@ -133,6 +133,9 @@ def test_the_board_readings_say_which_version_is_answering(service):
 
     assert status == 200
     assert payload["version"] == server.VERSION
+    # The About panel's title, which previously-admin names no product for.
+    assert payload["product"] == "Previously"
+    assert list(payload)[:2] == ["product", "version"]
     # Beside the board's own readings rather than instead of them.
     assert "model" in payload
     assert "uptime_seconds" in payload
