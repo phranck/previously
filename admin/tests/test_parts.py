@@ -1,6 +1,6 @@
 """The table of a release's parts that its draft carries under its notes.
 
-`packaging/parts.py` writes it: Previously and the admin interface, each with
+`packaging/parts.py` writes it: Previously and the Web Admin, each with
 its number and, against the release tag before, whether it changed. A release
 that names the wrong interface sends somebody looking for a change in the
 wrong place, so the numbers are held against where each one lives.
@@ -45,7 +45,7 @@ def test_this_checkout_names_its_parts_where_they_live(parts):
     """The release from server.py, the interface's from the commit HEAD pins,
     which a checkout has checked out."""
     named = parts.parts("HEAD")
-    assert [name for name, _ in named] == [server.PRODUCT, parts.INTERFACE_PART]
+    assert [name for name, _ in named] == [server.PRODUCT, parts.WEB_ADMIN_PART]
     assert named[0][1] == server.RELEASE
     if INTERFACE_VERSION.exists():
         wanted = re.search(r'"([^"]+)"', INTERFACE_VERSION.read_text(encoding="utf-8")).group(1)
@@ -60,20 +60,20 @@ def test_the_release_before_is_the_highest_release_tag_below_this_one(parts):
 
 
 def test_the_table_says_which_parts_changed(parts):
-    now = [("Previously", "1.12.7"), ("Admin Interface", "1.1.0")]
-    before = [("Previously", "1.12.6"), ("Admin Interface", None)]
+    now = [("Previously", "1.12.7"), ("Web Admin", "1.1.0")]
+    before = [("Previously", "1.12.6"), ("Web Admin", None)]
     assert parts.table(now, before, "v1.12.6") == (
         "| Part | Version | Since v1.12.6 |\n"
         "| --- | --- | --- |\n"
         "| Previously | 1.12.7 | changed |\n"
-        "| Admin Interface | 1.1.0 | new |\n")
-    assert parts.table(now, now, "v1.12.6").endswith("| Admin Interface | 1.1.0 | unchanged |\n")
+        "| Web Admin | 1.1.0 | new |\n")
+    assert parts.table(now, now, "v1.12.6").endswith("| Web Admin | 1.1.0 | unchanged |\n")
 
 
 def test_a_first_release_lists_its_parts_alone(parts):
-    now = [("Previously", "1.12.7"), ("Admin Interface", "1.1.0")]
+    now = [("Previously", "1.12.7"), ("Web Admin", "1.1.0")]
     assert parts.table(now, None, None) == (
         "| Part | Version |\n"
         "| --- | --- |\n"
         "| Previously | 1.12.7 |\n"
-        "| Admin Interface | 1.1.0 |\n")
+        "| Web Admin | 1.1.0 |\n")

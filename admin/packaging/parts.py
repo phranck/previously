@@ -3,7 +3,7 @@
 
     python3 packaging/parts.py [--into FILE]
 
-The parts are Previously and the admin interface, each with its number and,
+The parts are Previously and the Web Admin, each with its number and,
 against the release tag before, whether it changed. Previously's number is
 `RELEASE` in `previously/server.py`, and the interface's is the one
 `interface/version.js` holds in the submodule previously-admin at the commit
@@ -21,9 +21,9 @@ HERE = pathlib.Path(__file__).resolve().parent
 #: The root of this repository.
 ROOT = HERE.parent.parent
 
-#: The interface's part by the name a person reads in the admin's About panel.
+#: The Web Admin's part by the name a person reads in its About panel.
 #: The product's is `PRODUCT` in server.py.
-INTERFACE_PART = "Admin Interface"
+WEB_ADMIN_PART = "Web Admin"
 
 #: Where each number lives, by its path at a commit.
 SERVER_FILE = "admin/previously/server.py"
@@ -91,7 +91,7 @@ def parts(commit):
     if pinned.returncode == 0:
         interface = interface_in(file_at(ROOT / INTERFACE_SUBMODULE,
                                          pinned.stdout.strip(), INTERFACE_FILE))
-    return [(product, release_), (INTERFACE_PART, interface)]
+    return [(product, release_), (WEB_ADMIN_PART, interface)]
 
 
 def previous_release(tags, release_):
