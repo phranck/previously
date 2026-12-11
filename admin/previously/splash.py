@@ -114,7 +114,7 @@ def stem(kind, board):
 def stems():
     """@returns list of str, the stem of every picture there is: both kinds for
     every board in `hardware.BOARDS`, which is what the package carries and what
-    design/mark.py fetches."""
+    packaging/splashes.py fetches."""
     return [stem(kind, board) for board in sorted(set(hardware.BOARDS.values()))
             for kind in KINDS]
 

@@ -5,12 +5,12 @@ tested is the file that exists rather than one shaped to be convenient.
 """
 
 import configparser
-import pathlib
 import re
 import textwrap
 
 import pytest
 
+from conftest import INTERFACE
 from previously import change, config, discs, grab, kiosk, saved
 
 REAL_SHAPE = textwrap.dedent("""\
@@ -327,7 +327,7 @@ def test_a_machine_with_a_board_is_shown_on_it(settings, machine):
 def test_the_browser_waits_longer_than_the_longest_change():
     """The page gives up on an answer after a fixed time, and a change that
     is still running then is reported as a service that cannot be reached."""
-    source = pathlib.Path(__file__).resolve().parent.parent / "interface" / "app" / "service.js"
+    source = INTERFACE / "app" / "service.js"
     found = re.search(r"const OPERATION_TIMEOUT_MS = (\d+);", source.read_text())
 
     assert found, "OPERATION_TIMEOUT_MS is not where this test looks for it"

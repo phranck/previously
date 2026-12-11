@@ -9,11 +9,11 @@ import re
 
 import pytest
 
-from conftest import INTERFACE
+from conftest import INTERFACE, SHARED
 from previously import hardware
 
 #: Where the drawings are, and the stylesheet that names them for the page.
-PARTS = INTERFACE.parent / "web" / "parts"
+PARTS = SHARED / "web" / "parts"
 KIT_STYLES = INTERFACE / "nextstep.css"
 
 

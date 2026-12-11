@@ -38,8 +38,9 @@ HERE = pathlib.Path(__file__).resolve().parent
 ADMIN = HERE.parent / "admin"
 PACKAGING = ADMIN / "packaging"
 
-#: Where the admin keeps its drawing of each board, as `board-<name>.svg`.
-PARTS = ADMIN / "web" / "parts"
+#: Where the admin keeps its drawing of each board, as `board-<name>.svg`: the
+#: interface's pictures, in the submodule previously-admin.
+PARTS = HERE.parent / "previously-admin" / "web" / "parts"
 
 #: What the release attaches the image and the list as, the same in every
 #: release, so an address under releases/latest/download is always the newest.

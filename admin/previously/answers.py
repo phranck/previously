@@ -27,7 +27,7 @@ def told(reason, **values):
     service has no idea which language the person reading it wants. So it says
     what happened and the browser says it in words.
 
-    `tests/test_strings.py` reads every name out of the modules that call this
+    `tests/test_interface_contract.py` reads every name out of the modules that call this
     and fails where a catalog cannot say one of them, which is what keeps a
     new answer from reaching the screen as its own name.
     """

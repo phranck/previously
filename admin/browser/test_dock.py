@@ -45,7 +45,7 @@ FOCUSED = """() => {
 }"""
 
 #: Where the desk keeps what it remembers in the browser's storage, which is
-#: `STORE` in `design/kit/desk.js`. The page's bundle offers no way to ask.
+#: `STORE` in `previously-admin/design/kit/desk.js`. The page's bundle offers no way to ask.
 STORE = "nextstep-workspace:v4"
 
 #: The slot the dock remembers for a tile. Takes `[store, name]`: `STORE` and

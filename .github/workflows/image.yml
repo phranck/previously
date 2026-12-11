@@ -43,6 +43,9 @@ jobs:
           # The whole history and every tag, because the package is numbered
           # from what `git describe` says.
           fetch-depth: 0
+          # The interface the package serves, which the submodule
+          # previously-admin holds.
+          submodules: true
 
       # On this arm64 runner, because the package takes only a library built
       # for the Pi. release.yml's package job takes it from here as well.

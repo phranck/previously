@@ -341,6 +341,12 @@ name_the_owner() {
 fetch_admin_package() {
   local admin="${SCRIPT_DIR}/admin"
   if [[ -f "${admin}/packaging/build.py" ]]; then
+    # The interface the package serves is the submodule previously-admin,
+    # which a clone made without --recurse-submodules leaves empty.
+    if [[ ! -d "${SCRIPT_DIR}/previously-admin/web" ]]; then
+      quietly "Fetching the admin interface" git -C "$SCRIPT_DIR" submodule update --init \
+        || abort "Could not fetch the admin interface, the submodule previously-admin."
+    fi
     # The package takes a library compiled for the Pi, and this runs on one.
     # make leaves a library that is newer than its source as it is.
     quietly "Building the library that shows Previous sharp" \

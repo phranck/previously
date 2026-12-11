@@ -357,7 +357,7 @@ COPY_BYTES = 4 * 1024 * 1024
 #: What a step is doing at this moment. One step can fetch, then unpack, then
 #: move, and each of those takes minutes of its own, so a person watching is
 #: told which of them is running rather than watching one bar cover all three.
-#: The browser says these in words; `tests/test_strings.py` holds it to that.
+#: The browser says these in words; `tests/test_interface_contract.py` holds it to that.
 FETCHING = "fetching"
 UNPACKING = "unpacking"
 COPYING = "copying"
@@ -2522,7 +2522,7 @@ def _start(work):
 
 #: Every step there is, by the name a job names it with. The name is what the
 #: browser says a sentence about, so one added here without a sentence beside
-#: it shows on the screen as itself, which `tests/test_strings.py` refuses.
+#: it shows on the screen as itself, which `tests/test_interface_contract.py` refuses.
 STEPS = {
     "host": _host,
     "tools": _tools,
