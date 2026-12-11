@@ -109,14 +109,23 @@ jobs:
           sudo apt-get install -y -qq librsvg2-bin
           python3 image/os_list.py "$image" --into admin/packaging/build/imager
 
-      # Creates the release as a draft with the package on it. A release that
-      # is public already keeps that state, because the action leaves an
-      # existing release's draft flag as it found it.
+      # Previously and the Web Admin, each with its number and whether
+      # it changed since the release tag before, which the notes written on
+      # the draft stand above.
+      - name: Write the table of the release's parts
+        run: python3 admin/packaging/parts.py --into admin/packaging/build/parts.md
+
+      # Creates the release as a draft with the package on it and the table of
+      # its parts as its body. A release that is public already keeps that
+      # state, because the action leaves an existing release's draft flag as it
+      # found it, and keeps its notes, because the table is added after them.
       - name: Put it on a draft release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
         with:
           draft: true
+          body_path: admin/packaging/build/parts.md
+          append_body: true
           files: |
             admin/packaging/build/previously_all.deb
             admin/packaging/build/previously-raspberry-pi.img.xz

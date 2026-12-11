@@ -31,6 +31,10 @@ from .password import (COOKIE, LARGEST, SESSION_SECONDS, SMALLEST, Attempts, Ses
 #: what packaging/build.py reads to number a package.
 RELEASE = "1.12.6"
 
+#: The product this tool is part of, which the admin's About panel shows as
+#: its title (`GET /api/pi`).
+PRODUCT = "Previously"
+
 
 def _packaged_as():
     """@returns str - The version this copy was packaged as, or "".
@@ -249,6 +253,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             # from here rather than from pi.py, which reads the board itself
             # and nothing else.
             return self._json({
+                "product": PRODUCT,
                 "version": VERSION,
                 **pi.readings(self.settings.runtime_directory)})
         if route == "/api/activity":
