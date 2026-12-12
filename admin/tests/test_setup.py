@@ -256,6 +256,40 @@ def test_a_job_named_on_the_command_line_is_carried_out(tmp_path, monkeypatch,
     assert json.loads(capsys.readouterr().out)["ok"] is True
 
 
+def test_a_machine_named_on_the_command_line_is_the_one_configured(tmp_path,
+                                                                  monkeypatch):
+    """Which is how each image for Raspberry Pi Imager gets the machine it is
+    offered as, beside its system, in the build's chroot."""
+    ran = []
+
+    def carried_out(work):
+        ran.append(work)
+        work.ends(True)
+        return True
+
+    monkeypatch.setattr(setup.Owner, "from_unit",
+                        classmethod(lambda cls: Nobody(tmp_path / "home")))
+    monkeypatch.setattr(setup.Settings, "load",
+                        classmethod(lambda cls, home=None: settings_for(tmp_path)))
+    monkeypatch.setattr(setup, "carry_out", carried_out)
+
+    assert setup.main(["install", "nextstep-3.3", "--machine",
+                       "nextstation-turbo-color"]) == 0
+    work, = ran
+
+    assert work.machine.identifier == "nextstation-turbo-color"
+
+
+def test_a_machine_on_the_command_line_is_looked_up_as_a_requests_is(monkeypatch,
+                                                                    capsys):
+    monkeypatch.setattr(setup, "carry_out",
+                        lambda work: pytest.fail("carried it out anyway"))
+
+    assert setup.main(["install", "nextstep-3.3", "--machine", "amiga-2000"]) == 1
+    assert json.loads(capsys.readouterr().out)["failed"]["reason"] == \
+        "setup.no-such-machine"
+
+
 def test_a_name_on_the_command_line_is_looked_up_as_a_requests_is(monkeypatch,
                                                                   capsys):
     monkeypatch.setattr(setup, "carry_out",
