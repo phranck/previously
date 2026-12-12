@@ -173,3 +173,20 @@ def test_a_filter_the_format_does_not_have_cannot_be_read():
 
     with pytest.raises(png.Unreadable):
         png.one_color(broken)
+
+
+def test_the_boot_screens_pictures_read_as_pillow_reads_them(tmp_path):
+    """RGBA, with the color not premultiplied, as packaging/boot_screen.py
+    writes them."""
+    path = tmp_path / "picture.png"
+    Image.frombytes("RGBA", (3, 2), bytes(range(0, 240, 10))).save(path)
+
+    width, height, lines = png.rgba(path.read_bytes())
+
+    assert (width, height) == (3, 2)
+    assert b"".join(lines) == bytes(range(0, 240, 10))
+
+
+def test_a_picture_without_opacity_is_not_read_as_one_with_it():
+    with pytest.raises(png.Unreadable):
+        png.rgba(encoded(pattern(2, 2), 2))

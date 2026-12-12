@@ -534,48 +534,23 @@ def test_the_package_brings_the_x_server_previous_draws_through(build):
     assert "xwayland" in build.DEPENDS
 
 
-# -- the boot picture ----------------------------------------------------
+# -- the boot screen -----------------------------------------------------
 
 
-def test_the_package_carries_the_pictures_pixel_for_pixel(build, tmp_path):
-    """Each TGA is written from the PNG packaging/splashes.py fetches, and the drawer
-    reads it back. Every pixel has to arrive as the PNG holds it, turned from
-    red, green and blue into the blue, green and red a TGA stores."""
-    from previously import png, splash
+def test_the_package_carries_every_picture_the_drawer_reads(build, tmp_path):
+    """Both NeXTs, the wordmark and the shutdown line at the smallest scale,
+    which every screen falls back to, where previously/boot_screen.py reads
+    them. packaging/boot_screen.py names them by BM's photos, so this is what
+    holds BM's names to the drawer's."""
+    from previously import boot_screen
 
     build.lay_out(tmp_path / "tree")
-    for tga, source in build.SPLASHES.items():
-        width, height, pixels = splash.picture((tmp_path / "tree" / tga).read_bytes())
-        wide, high, lines = png.rgb(source.read_bytes())
+    carried = tmp_path / "tree" / str(boot_screen.PICTURES).lstrip("/")
+    wanted = [*boot_screen.PHOTOS.values(), boot_screen.WORDMARK,
+              boot_screen.SHUTDOWN_LINE % 1]
 
-        assert (width, height) == (wide, high), tga
-        turned = b"".join(bytes(line[at + 2 - channel] for at in range(0, len(line), 3)
-                                for channel in range(3)) for line in lines)
-        assert pixels == turned, tga
-
-
-def test_the_drawer_reads_the_pictures_where_the_package_puts_them(build, monkeypatch):
-    """For every board the service knows, both pictures are where the drawer
-    looks on that board."""
-    from previously import hardware, splash
-
-    for board in set(hardware.BOARDS.values()):
-        monkeypatch.setattr(splash.hardware, "board", lambda board=board: board)
-        for kind in splash.KINDS:
-            assert str(splash.picture_of(kind)).lstrip("/") in build.SPLASHES, (board, kind)
-
-
-def test_the_package_has_both_pictures_for_every_board_the_service_knows(build):
-    """previous.li draws them for the boards its own site/splash.py names, and
-    it cannot read hardware.BOARDS, so this is what holds the two lists to one
-    another. A board without its pictures would leave the package build without
-    a file to turn into a TGA."""
-    from previously import hardware, splash
-
-    for board in set(hardware.BOARDS.values()):
-        for kind in splash.KINDS:
-            assert (PACKAGING / (splash.stem(kind, board) + ".png")).is_file(), (board, kind)
-    assert splash.FALLBACK_BOARD in hardware.BOARDS.values()
+    for name in wanted:
+        assert (carried / name).read_bytes() == (PACKAGING / "boot-screen" / name).read_bytes()
 
 
 def test_the_shutdown_picture_is_drawn_after_the_console_has_stopped(build):
@@ -630,14 +605,25 @@ def test_the_picture_is_drawn_only_where_the_console_is_switched_on(build):
     assert "ConditionPathExists=%s" % setup.CONSOLE_SWITCHED_ON in unit.splitlines()
 
 
-def test_the_drawer_runs_as_nobody_in_particular(build):
-    """It writes the framebuffer and nothing else, and the framebuffer belongs
-    to the video group."""
-    unit = (PACKAGING / build.SPLASH_UNIT).read_text(encoding="utf-8")
+@pytest.mark.parametrize("unit_name, writable", [
+    ("previously-splash@.service", ["/run"]),
+    ("previously-splash-shutdown.service", []),
+])
+def test_the_drawers_change_nothing_but_the_screen(unit_name, writable):
+    """They run as root, because which NeXT to show is in the owner's home,
+    and are held to reading everything but the framebuffer. The boot screen's
+    drawer writes /run as well, where it leaves the word that has the screens
+    laid out again."""
+    from previously import splash
 
-    assert "DynamicUser=yes" in unit.splitlines()
-    assert "SupplementaryGroups=video" in unit.splitlines()
-    assert not re.search(r"^User=", unit, re.M)
+    lines = (PACKAGING / unit_name).read_text(encoding="utf-8").splitlines()
+
+    for setting in ("ProtectSystem=strict", "ProtectHome=read-only", "PrivateNetwork=yes",
+                    "NoNewPrivileges=yes"):
+        assert setting in lines, setting
+    assert [line.split("=", 1)[1] for line in lines
+            if line.startswith("ReadWritePaths=")] == writable
+    assert splash.STALE.parent == splash.SINCE.parent == pathlib.Path("/run")
 
 
 # -- the boot picture from the initramfs ------------------------------------
@@ -715,29 +701,27 @@ def test_an_initramfs_for_a_kernel_without_vc4_is_built_all_the_same(build, tmp_
 LAID_OUT_FOR = {"virtual_size": "4,2", "bits_per_pixel": "32", "stride": "16",
                 "pan": "0,0"}
 
-#: What /proc/device-tree/compatible holds on a Pi 5 and on a Pi 4: the names
-#: one after another, each ending in a null.
-A_PI_5 = b"raspberrypi,5-model-b\0brcm,bcm2712\0"
-A_PI_4 = b"raspberrypi,4-model-b\0brcm,bcm2711\0"
+#: What /proc/uptime says while the script runs: the seconds since the boot,
+#: and the seconds every core has been idle.
+UPTIME = "3.20 11.94\n"
 
 
 def bottom_run(build, tmp_path, console=True, name="vc4drmfb", screen=None,
-               laid_out=True, booted_on=A_PI_5):
+               laid_out=True):
     """Runs the package's script in local-bottom against a root, a sysfs, a
-    device tree and a framebuffer that are files in the test's directory.
+    clock and a framebuffer that are files in the test's directory.
 
     @param console - Whether the root has the console switched on.
     @param name - What sysfs calls fb0.
     @param screen - What sysfs says fb0 is, LAID_OUT_FOR where left out, and
       False where there is no fb0 at all.
-    @param laid_out - Whether the initramfs carries a frame at all. One that
-      does was laid out on a Pi 5.
-    @param booted_on - What the device tree of the board it boots says.
-    @returns (bytes, str, bool): what fb0 holds afterwards, what the script
-      wrote into the kernel's log, and whether it left word that the initramfs
-      wants building again.
+    @param laid_out - Whether the initramfs carries a frame at all.
+    @returns (bytes, str, bool, str): what fb0 holds afterwards, what the
+      script wrote into the kernel's log, whether it left word that the
+      initramfs wants building again, and what it wrote down of when it drew,
+      None where it wrote nothing.
     """
-    from previously import hardware, setup, splash
+    from previously import setup, splash
 
     root = tmp_path / "root"
     if console:
@@ -760,30 +744,32 @@ def bottom_run(build, tmp_path, console=True, name="vc4drmfb", screen=None,
         (picture / splash.GEOMETRY).write_text(
             splash.geometry(splash.Screen(splash.VAR_SCREENINFO.pack(*var), fix)),
             encoding="utf-8")
-        (picture / splash.BOARD).write_bytes(A_PI_5)
     sysfs = tmp_path / "sys"
     sysfs.mkdir()
     if screen is not False:
         for field, value in {"name": name, **(screen or LAID_OUT_FOR)}.items():
             (sysfs / field).write_text(value + "\n", encoding="utf-8")
-    tree = tmp_path / "compatible"
-    tree.write_bytes(booted_on)
+    uptime = tmp_path / "uptime"
+    uptime.write_text(UPTIME, encoding="ascii")
     device = tmp_path / "fb0"
     device.write_bytes(b"what the console left")
     log = tmp_path / "kmsg"
     log.touch()
     stale = tmp_path / "run" / "stale"
     stale.parent.mkdir()
+    since = tmp_path / "run" / "since"
 
     script = (tmp_path / "tree" / build.INITRAMFS_SCRIPT).read_text(encoding="utf-8")
     for constant, here in ((build.SCREEN, sysfs), (build.INITRAMFS_PICTURE, picture),
                            (build.SCREEN_DEVICE, device), (build.KERNEL_LOG, log),
-                           (str(hardware.COMPATIBLE), tree), (build.STALE, stale)):
+                           (build.UPTIME, uptime), (build.STALE, stale),
+                           (build.SINCE, since)):
         assert script.count("=%s\n" % constant) == 1, constant
         script = script.replace("=%s\n" % constant, "=%s\n" % here)
     subprocess.run(["sh", "-c", script], check=True,
                    env={"PATH": "/usr/bin:/bin", "rootmnt": str(root)})
-    return device.read_bytes(), log.read_text(encoding="utf-8"), stale.exists()
+    return (device.read_bytes(), log.read_text(encoding="utf-8"), stale.exists(),
+            since.read_text(encoding="ascii") if since.exists() else None)
 
 
 @pytest.fixture
@@ -791,17 +777,19 @@ def laid_out_tree(build, tmp_path):
     build.lay_out(tmp_path / "tree")
 
 
-def test_the_initramfs_draws_the_picture_once_the_root_is_mounted(
+def test_the_initramfs_draws_the_gradient_once_the_root_is_mounted(
         build, tmp_path, laid_out_tree):
     """Read as sysfs gives it and compared with what splash.geometry wrote, so
-    the two say a screen the same way, on the board the frame was laid out on.
-    The kernel's log says so at its info level, which no console level of this
-    boot lets onto the screen."""
-    shown, logged, stale = bottom_run(build, tmp_path)
+    the two say a screen the same way. It writes down when, as /proc/uptime
+    says it, for the drawer to fade the NeXT in from. The kernel's log says so
+    at its info level, which no console level of this boot lets onto the
+    screen."""
+    shown, logged, stale, since = bottom_run(build, tmp_path)
 
     assert shown == b"the boot picture"
     assert logged.startswith("<6>previously: ")
     assert not stale
+    assert since == UPTIME
 
 
 @pytest.mark.parametrize("case", [
@@ -815,23 +803,34 @@ def test_the_initramfs_leaves_the_screen_alone(build, tmp_path, laid_out_tree, c
     Where fb0 is still the firmware's, vc4 is about to take the screen. Where
     there is no screen, there is nothing to lay a picture out for, and building
     the initramfs again would find nothing either."""
-    assert bottom_run(build, tmp_path, **case) == (b"what the console left", "", False)
+    assert bottom_run(build, tmp_path, **case) == (b"what the console left", "", False, None)
 
 
 @pytest.mark.parametrize("case", [
     {"screen": {**LAID_OUT_FOR, "virtual_size": "8,2"}},
     {"screen": {**LAID_OUT_FOR, "pan": "0,2"}},
     {"laid_out": False},
-    {"booted_on": A_PI_4},
-], ids=["another screen", "panned", "no frame", "another board"])
-def test_the_initramfs_asks_to_be_built_again_where_its_picture_does_not_fit(
+], ids=["another screen", "panned", "no frame"])
+def test_the_initramfs_asks_to_be_built_again_where_its_frame_does_not_fit(
         build, tmp_path, laid_out_tree, case):
-    """The frame would land torn or show another board's picture, so the
-    drawer systemd starts draws instead, and the word left in /run has the
-    initramfs built again for the screen and the board there are. On next5 on
+    """The frame would land torn, so the word left in /run has the initramfs
+    and the screens built again for the screen there is. On next5 on
     24.10.2026 a monitor plugged in after the boot made fb0 1024 by 768, where
     the boot makes it 1024 by 600."""
-    assert bottom_run(build, tmp_path, **case) == (b"what the console left", "", True)
+    assert bottom_run(build, tmp_path, **case) == (b"what the console left", "", True, None)
+
+
+def test_every_installation_lays_the_screens_out_afresh(build):
+    """From the pictures this version carries, before the initramfs is built
+    with them, and a removal leaves nothing of them behind."""
+    postinst = build.scripts()["postinst"]
+    postrm = build.scripts()["postrm"]
+    emptied = "rm -rf %s" % build.BOOT_SCREEN_CACHE
+
+    assert postinst.index(emptied) < postinst.index("update-initramfs")
+    removing = re.search(r'^if \[ "\$1" = remove \] \|\| \[ "\$1" = purge \]; then\n(.*?)^fi$',
+                         postrm, re.M | re.S)
+    assert removing and emptied in removing.group(1)
 
 
 def test_the_initramfs_is_built_again_once_the_emulator_has_booted(build):

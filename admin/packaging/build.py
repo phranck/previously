@@ -6,11 +6,11 @@
 It lays the files out the way they will sit on the machine, writes the control
 file, and calls dpkg-deb. That is the whole of it, and it is deliberate: this
 package copies Python, static files, thirteen unit files, two udev rules, one
-tmpfiles entry, one rpi-swap drop-in, one sshd drop-in, one cursor theme, two pictures, two
-scripts for the initramfs and one library into place. The library is the one
-compiled thing, and `display/build.sh` builds it beforehand. Nothing is
-patched and nothing is generated at install time, so the debhelper machinery
-would be a build system around a copy.
+tmpfiles entry, one rpi-swap drop-in, one sshd drop-in, one cursor theme, the
+boot screen's pictures, two scripts for the initramfs and one library into
+place. The library is the one compiled thing, and `display/build.sh` builds
+it beforehand. Nothing is patched and nothing is generated at install time,
+so the debhelper machinery would be a build system around a copy.
 
 The release is `previously.server.RELEASE` and is read from there rather than
 written down again here. A package built between two releases carries that
@@ -35,13 +35,12 @@ ADMIN = HERE.parent
 #: root of this repository builds it.
 WEB = ADMIN.parent / "previously-admin" / "web"
 
-# The boot picture is read with the service's own PNG reader, which is the
-# standard library and nothing else, so the build needs no image library. The
-# scripts for the initramfs take the names of what they read from the drawer
-# and the setup, which say them once. The service sits beside this script
-# rather than being installed, so it goes on the path by hand.
+# The scripts for the initramfs take the names of what they read from the
+# drawer and the setup, which say them once, and the boot screen's pictures go
+# where the drawer reads them. The service sits beside this script rather than
+# being installed, so it goes on the path by hand.
 sys.path.insert(0, str(ADMIN))
-from previously import png, setup, splash  # noqa: E402
+from previously import boot_screen, setup, splash  # noqa: E402
 
 #: What the package is called, which is what the service, its directory under
 #: /usr/lib and its state under /var/lib are already called.
@@ -103,7 +102,7 @@ UDEV_RULE = "usr/lib/udev/rules.d/60-" + NAME + "-uinput.rules"
 TMPFILES = "usr/lib/tmpfiles.d/" + NAME + ".conf"
 UINPUT_GROUP = "input"
 
-#: What starts the boot picture: a rule that wants an instance of the drawing
+#: What starts the boot screen: a rule that wants an instance of the drawing
 #: unit for every framebuffer that appears, by its name. By the name rather
 #: than by the path, because vc4's sits at /sys/devices/platform/gpu on a Pi 4
 #: and at /sys/devices/platform/axi/axi:gpu on a Pi 5. The rule leaves the
@@ -159,27 +158,19 @@ CURSOR_NAMES = ("left_ptr", "default")
 XCURSOR_IMAGE = 0xFFFD0002
 CURSOR_SIZE = 24
 
-#: The pictures the Pi shows while it starts and while it shuts down, a pair
-#: for every board the admin knows, by where the package keeps each as the TGA
-#: previously/splash.py draws from, and the PNG packaging/splashes.py fetches
-#: from previous.li for it. The names are `splash.stems()`. Beside this script
-#: rather than among the interface's pictures, because the admin does not show
-#: them and serves nothing it does not show.
-SPLASHES = {"%s/%s.tga" % (str(splash.PICTURE_DIRECTORY).lstrip("/"), stem): HERE / (stem + ".png")
-            for stem in splash.stems()}
+#: The boot screen's pictures: Previously BM's photos of the NeXT, its
+#: wordmark and the shutdown screen's line, as packaging/boot_screen.py
+#: generates them beside this script, and where previously/boot_screen.py reads
+#: them. Beside this script rather than among the interface's pictures,
+#: because the admin does not show them and serves nothing it does not show.
+BOOT_SCREEN_PICTURES = HERE / "boot-screen"
+BOOT_SCREEN = str(boot_screen.PICTURES).lstrip("/")
 
-#: The TGA image type for uncompressed true colour, and the bit of its
-#: descriptor that says the rows run from the top. `splash.picture` reads that
-#: type at 24 bits with that bit set and nothing else, so the drawer needs no
-#: decoder and takes the rows in the order they go onto the screen.
-TGA_TRUE_COLOUR = 2
-TGA_FROM_THE_TOP = 0x20
-
-#: What brings the boot picture forward to the first moment the Pi can show
+#: What brings the boot screen forward to the first moment the Pi can show
 #: anything after its firmware: a hook that puts vc4 and a frame of the
-#: picture into the initramfs, and a script that draws the frame once the root
-#: is mounted. Under /usr/share, which initramfs-tools(7) reads for packages,
-#: so /etc/initramfs-tools stays the administrator's. On next5 on 24.10.2026
+#: screen's gradient into the initramfs, and a script that draws the frame once
+#: the root is mounted. Under /usr/share, which initramfs-tools(7) reads for
+#: packages, so /etc/initramfs-tools stays the administrator's. On next5 on 24.10.2026
 #: vc4 had the screen at 0.99 s from the initramfs rather than at 3.60 s from
 #: the root, and a frame drawn there stood unchanged until cage.
 INITRAMFS_HOOK = "usr/share/initramfs-tools/hooks/" + NAME
@@ -189,7 +180,7 @@ INITRAMFS_SCRIPT = "usr/share/initramfs-tools/scripts/local-bottom/" + NAME
 #: which adds a module and loads it before init-premount.
 HOOK_FUNCTIONS = "/usr/share/initramfs-tools/hook-functions"
 
-#: Where in the initramfs the hook lays the picture out, and which framebuffer
+#: Where in the initramfs the hook lays the gradient out, and which framebuffer
 #: it is for, as sysfs and /dev name it.
 INITRAMFS_PICTURE = "/" + NAME
 FRAMEBUFFER = "fb0"
@@ -200,11 +191,19 @@ SCREEN_DEVICE = "/dev/" + FRAMEBUFFER
 #: there is before systemd.
 KERNEL_LOG = "/dev/kmsg"
 
-#: What the script leaves where it found no frame for the screen and the board
-#: there are. In /run, which initramfs-tools moves onto the root
-#: (`mount -n -o move /run ${rootmnt}/run` in its init), so INITRAMFS_UNIT sees
-#: it, and gone at the next boot.
-STALE = "/run/" + NAME + "-initramfs-stale"
+#: Where the kernel says how long ago the board started, which the script
+#: writes into `splash.SINCE` as it stands.
+UPTIME = "/proc/uptime"
+
+#: What the script leaves where it found no frame for the screen there is, and
+#: where it writes when it drew one, both as the drawer names them.
+STALE = str(splash.STALE)
+SINCE = str(splash.SINCE)
+
+#: Where the drawer keeps the screens it laid out, which every installation
+#: and every removal empties, so they are laid out again from the pictures
+#: this version carries.
+BOOT_SCREEN_CACHE = str(splash.CACHE)
 
 #: What builds the initramfs again where the script left that word: a unit,
 #: and the timer that starts it once the emulator has booted.
@@ -231,9 +230,10 @@ esac
 INITRAMFS_HOOK_TEXT = """#!/bin/sh
 # Written by the previously package. Brings vc4 into the initramfs, so it
 # takes the screen within a second of the kernel's start rather than when udev
-# loads it from the root, and lays the boot picture out for the screen as it
-# is now, for the package's script in local-bottom to draw. Neither asks about
-# the console: that script asks the root while the board starts.
+# loads it from the root, and lays the boot screen out for the screen as it is
+# now: its gradient for the package's script in local-bottom to draw, and the
+# rest for previously-splash@.service. Neither asks about the console: that
+# script asks the root while the board starts.
 %(header)s
 
 . %(functions)s
@@ -244,8 +244,8 @@ if [ -n "$(find "${MODULESDIR}" -name 'vc4.ko*' -print -quit 2>/dev/null)" ]; th
     force_load vc4
 fi
 
-# Not fatal: a board without a screen has no framebuffer to lay the picture
-# out for, and the picture then comes when systemd draws it.
+# Not fatal: a board without a screen has no framebuffer to lay the screen
+# out for, and the initramfs is then built again once the board has one.
 PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/%(lib)s python3 -m previously.splash \\
     %(framebuffer)s --into "${DESTDIR}%(picture)s" || true
 """
@@ -254,20 +254,22 @@ PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/%(lib)s python3 -m previously.splash \\
 #: ${rootmnt}, which is the first moment the root can say whether the console
 #: is switched on.
 INITRAMFS_SCRIPT_TEXT = """#!/bin/sh
-# Written by the previously package. Draws the boot picture the package's hook
-# laid out, where the root has the console switched on and fb0 is vc4's, on
-# the screen and the board the frame was laid out for. Elsewhere it leaves the
-# screen to previously-splash@.service, which asks for the same link once
-# systemd runs and draws on a screen of any size.
+# Written by the previously package. Draws the boot screen's gradient the
+# package's hook laid out, where the root has the console switched on and fb0
+# is vc4's, on the screen the frame was laid out for, and writes down when, so
+# previously-splash@.service fades the NeXT in once it has stood alone for its
+# delay. Elsewhere it leaves the screen to that unit, which asks for the same
+# link once systemd runs.
 %(header)s
 
 console="${rootmnt}%(console)s"
 picture=%(picture)s
 screen=%(screen)s
 device=%(device)s
-tree=%(tree)s
 log=%(log)s
 stale=%(stale)s
+since=%(since)s
+uptime=%(uptime)s
 
 said() { cat "$1" 2>/dev/null; }
 
@@ -278,20 +280,20 @@ said() { cat "$1" 2>/dev/null; }
 [ -e "$screen/pan" ] || exit 0
 [ "$(said "$screen/name")" != "%(firmware)s" ] || exit 0
 
-# Anywhere but on the screen and the board it was laid out for, the frame would
-# land torn or show another board. The word left in /run then has the
-# initramfs built again for this screen and this board once the board is up.
+# Anywhere but on the screen it was laid out for, the frame would land torn.
+# The word left in /run then has the initramfs built again for this screen
+# once the board is up.
 now="$(said "$screen/virtual_size") $(said "$screen/bits_per_pixel")"
 now="$now $(said "$screen/stride") $(said "$screen/pan")"
-if [ "$now" != "$(said "$picture/%(geometry)s")" ] \\
-        || [ "$(said "$tree")" != "$(said "$picture/%(board)s")" ]; then
+if [ "$now" != "$(said "$picture/%(geometry)s")" ]; then
     : > "$stale"
     exit 0
 fi
 cat "$picture/%(frame)s" > "$device" || exit 0
+said "$uptime" > "$since"
 # At the kernel's info level, which no console level this boot sets lets onto
 # the screen, so it is read with `journalctl -k` and nowhere else.
-echo "<6>previously: the boot picture is drawn from the initramfs" > "$log"
+echo "<6>previously: the boot screen is drawn from the initramfs" > "$log"
 exit 0
 """
 
@@ -310,9 +312,9 @@ VERSION_FILE = "version.txt"
 #: are how the machine is changed without this service holding any privilege:
 #: it leaves a file in its runtime directory and a path unit running as root
 #: acts on it. Two of those do one exact command each, and the third installs.
-#: Two more draw the pictures: the boot picture, started by SPLASH_RULE, and
-#: the shutdown picture, which the console's unit wants. Two build the
-#: initramfs again where its boot picture did not fit. One points the service
+#: Two more draw the screens: the boot screen, started by SPLASH_RULE, and
+#: the shutdown screen, which the console's unit wants. Two build the
+#: initramfs again where its boot screen did not fit. One points the service
 #: and the console at their owner again where that user was renamed, with
 #: `setup.follow_owner`, and the last starts the console again on an image's
 #: first boot, once cloud-init has set the user up.
@@ -566,17 +568,20 @@ setup.refresh_archive()
 
     # The kernel's console held at the level a quiet boot's command line sets,
     # where the boot is quiet, for the same reason. Not fatal: without it a
-    # message the kernel logs can stand over the boot picture.
+    # message the kernel logs can stand over the boot screen.
     PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/%(lib)s python3 -c '
 from previously import setup
 setup.refresh_quiet()
 ' || true
 
     # The initramfs of the kernel this board runs, built again so it brings vc4
-    # up and carries the boot picture as this version lays it out. Named by its
-    # kernel, because initramfs-tools' own trigger builds the newest kernel's
-    # alone, and on Raspberry Pi OS that is the Pi 4's on a Pi 5 as well. Not
-    # fatal: without it vc4 and the picture come later in the boot.
+    # up and carries the boot screen as this version lays it out, from a cache
+    # emptied first so the screens are laid out again from this version's
+    # pictures. Named by its kernel, because initramfs-tools' own trigger
+    # builds the newest kernel's alone, and on Raspberry Pi OS that is the Pi
+    # 4's on a Pi 5 as well. Not fatal: without it vc4 and the screen come
+    # later in the boot.
+    rm -rf %(boot_screen_cache)s
     update-initramfs -u -k "$(uname -r)" || true
 
     # The rights for the virtual keyboard, given to /dev/uinput now, because it
@@ -642,12 +647,14 @@ if [ "$1" = remove ] || [ "$1" = purge ]; then
     # PYTHONDONTWRITEBYTECODE. dpkg leaves the directory standing for them, so
     # this is what makes removal complete.
     rm -rf /usr/lib/%(name)s
+    # The screens the drawer laid out, which nothing draws without it.
+    rm -rf %(boot_screen_cache)s
 fi
 
 if [ "$1" = remove ]; then
     # The initramfs of the kernel this board runs, built again without the hook
     # and the script, which have gone with the package, so the board draws no
-    # picture of a tool that is not there.
+    # screen of a tool that is not there.
     update-initramfs -u -k "$(uname -r)" || true
     # sshd told that the drop-in has gone, so the machine's own settings
     # decide about passwords again.
@@ -703,7 +710,7 @@ def lay_out(into):
         "# before its module is loaded.\n"
         "z /dev/uinput 0660 - %s -\n" % UINPUT_GROUP, encoding="utf-8")
     (into / SPLASH_RULE).write_text(
-        "# Written by the previously package. Draws the boot picture on a\n"
+        "# Written by the previously package. Draws the boot screen on a\n"
         "# framebuffer the moment it appears, apart from the firmware's.\n"
         'ACTION=="add", SUBSYSTEM=="graphics", KERNEL=="fb[0-9]*", '
         'ATTR{name}!="%s", TAG+="systemd", ENV{SYSTEMD_WANTS}+="%s"\n'
@@ -725,9 +732,7 @@ def lay_out(into):
     for name in CURSOR_NAMES:
         (theme / name).write_bytes(transparent_cursor())
 
-    for tga, picture in SPLASHES.items():
-        (into / tga).parent.mkdir(parents=True, exist_ok=True)
-        (into / tga).write_bytes(splash_tga(picture))
+    shutil.copytree(BOOT_SCREEN_PICTURES, into / BOOT_SCREEN)
 
     (into / SHARP_DISPLAY).write_bytes(sharp_display_library())
 
@@ -770,27 +775,6 @@ def transparent_cursor():
     return header + table + image + struct.pack("<I", 0)
 
 
-def splash_tga(picture):
-    """@returns bytes, one of the SPLASHES as previously/splash.py reads it.
-
-    @param picture - pathlib.Path of the PNG, in RGB at eight bits a sample.
-
-    An 18 byte header and then every pixel as blue, green and red, without a
-    colour map and without compression: the type at byte 2, the width and the
-    height at bytes 12 to 15, the depth at byte 16 and the descriptor at byte
-    17. The rows go in from the top, as the PNG holds them.
-    """
-    width, height, lines = png.rgb(picture.read_bytes())
-    header = struct.pack("<BBBHHBHHHHBB", 0, 0, TGA_TRUE_COLOUR, 0, 0, 0, 0, 0,
-                         width, height, 24, TGA_FROM_THE_TOP)
-    pixels = bytearray()
-    for line in lines:
-        turned = bytearray(len(line))
-        turned[0::3], turned[1::3], turned[2::3] = line[2::3], line[1::3], line[0::3]
-        pixels += turned
-    return header + bytes(pixels)
-
-
 def initramfs_scripts():
     """The hook and the boot script for the initramfs, filled in.
 
@@ -804,8 +788,8 @@ def initramfs_scripts():
              "lib": LIB, "framebuffer": FRAMEBUFFER, "picture": INITRAMFS_PICTURE,
              "console": setup.CONSOLE_SWITCHED_ON, "screen": SCREEN,
              "device": SCREEN_DEVICE, "log": KERNEL_LOG, "frame": splash.FRAME,
-             "geometry": splash.GEOMETRY, "board": splash.BOARD,
-             "tree": str(splash.hardware.COMPATIBLE), "stale": STALE,
+             "geometry": splash.GEOMETRY, "stale": STALE, "since": SINCE,
+             "uptime": UPTIME,
              "firmware": splash.FIRMWARE_FRAMEBUFFER}
     return {INITRAMFS_HOOK: INITRAMFS_HOOK_TEXT % words,
             INITRAMFS_SCRIPT: INITRAMFS_SCRIPT_TEXT % words}
@@ -826,6 +810,7 @@ def scripts():
              "booted": setup.BOOTED, "tmpfiles": TMPFILES,
              "find_owner": FIND_OWNER.rstrip("\n"),
              "owner_file": OWNER_FILE, "sshd": SSHD_UNIT,
+             "boot_screen_cache": BOOT_SCREEN_CACHE,
              "owner_dir": "/" + str(pathlib.PurePosixPath(OWNER_FILE).parent),
              "writable": "".join('        echo "ReadWritePaths=-$home/%s"\n' % place
                                  for place in WRITABLE_IN_HOME)}

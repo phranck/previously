@@ -73,7 +73,7 @@ browser: python-version
 	$(PYTHON) -m pytest browser -q
 
 lint: python-version
-	$(PYTHON) -m flake8 previously tests browser measuring packaging/splashes.py ../image
+	$(PYTHON) -m flake8 previously tests browser measuring packaging/boot_screen.py ../image
 
 check: lint test
 

@@ -1,16 +1,18 @@
-# Draws Previously's boot picture onto a framebuffer the moment it appears,
-# which on a Raspberry Pi is when vc4 takes the screen over from the firmware.
-# The package's udev rule starts it for each framebuffer by name, and the
-# picture stands until cage sets the screen's mode.
+# Draws Previously's boot screen onto a framebuffer the moment it appears,
+# which on a Raspberry Pi is when vc4 takes the screen over from the firmware,
+# and fades the NeXT previous.cfg names in, as Previously BM's boot screen
+# does. The package's udev rule starts it for each framebuffer by name, and
+# the screen stands until cage sets the screen's mode.
 #
 # Only where the console that takes the screen over is switched on, because a
 # machine whose console was taken away again shows its login prompt instead.
 
 [Unit]
-Description=Previously's boot picture on %I
+Description=Previously's boot screen on %I
 Documentation=https://github.com/phranck/previously
-# Early, because the picture belongs to the boot. Nothing it needs waits for
-# anything but the root file system, which holds Python and the picture.
+# Early, because the screen belongs to the boot. Nothing it needs waits for
+# anything but the root file system, which holds Python, the screens laid out
+# for this one and previous.cfg.
 DefaultDependencies=no
 ConditionPathExists=/etc/systemd/system/multi-user.target.wants/previously-console.service
 
@@ -20,7 +22,12 @@ ExecStart=/usr/bin/python3 -m previously.splash %I
 Environment=PYTHONPATH=/usr/lib/previously
 # Nothing of its own beside the modules, as the service says of itself.
 Environment=PYTHONDONTWRITEBYTECODE=1
-# A user of its own for the moment it runs, in the group the framebuffer
-# belongs to, which is all this writes.
-DynamicUser=yes
-SupplementaryGroups=video
+# As root, because which NeXT to show is in the home of the user who owns the
+# emulator, which nobody else may read. It writes the framebuffer, and in /run
+# the word that has the screens laid out again where none are kept for this
+# one, and nothing else.
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/run
+PrivateNetwork=yes
+NoNewPrivileges=yes
