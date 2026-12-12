@@ -25,9 +25,10 @@ There are two ways, and both end in the same machine.
 
 1. Install [Raspberry Pi Imager](https://www.raspberrypi.com/software/) 2, or update an older one. Version 1 cannot set up Raspberry Pi OS trixie, which the image is built on.
 2. Download [Previously for Raspberry Pi Imager](https://github.com/phranck/previously/releases/latest/download/previously.rpi-imager-manifest) and open the file. Raspberry Pi Imager starts with Previously in its list.
-3. Choose your Raspberry Pi 4 or 5 and Previously, then set a user name, a hostname, a password and the Wi-Fi as you would for Raspberry Pi OS. Any names will do.
+3. Choose your Raspberry Pi 4 or 5, then the system, from NeXTSTEP 2.2 to OPENSTEP 4.2, and the machine it runs on: a NeXTcube Turbo, with or without a NeXTdimension, or a NeXTstation, a NeXTstation Turbo or a NeXTstation Turbo Color.
+4. Set a user name, a hostname, a password and the Wi-Fi as you would for Raspberry Pi OS. Any names will do.
 
-The Pi starts straight into NeXTSTEP, and the admin answers at `http://<hostname>.local:8810`.
+The card holds the system you chose, so the Pi starts straight into it without a network, and the admin answers at `http://<hostname>.local:8810` once it has one.
 
 **Or install it on Raspberry Pi OS Lite**, 64 bit, based on Debian 13, on a Raspberry Pi 4 or 5. On the Pi, over SSH:
 

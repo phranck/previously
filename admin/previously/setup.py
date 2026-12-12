@@ -1,14 +1,14 @@
 """What root does to this machine, and the only thing root does.
 
     python3 -m previously.setup
-    python3 -m previously.setup install nextstep-3.3
+    python3 -m previously.setup install [SYSTEM] [--machine MACHINE]
 
 Started by `previously-setup.path` when the admin tool leaves a request in its
 runtime directory. It reads that request, does the work, writes down what it
 is doing as it goes, and ends. The tool itself stays unprivileged: it writes a
-small file and reads another one. The second form names the job and the
-system itself, which is how the image is set up in pi-gen's chroot, where no
-tool runs to leave a request.
+small file and reads another one. The second form names the job, the system
+and the machine itself, which is how the images for Raspberry Pi Imager are
+set up in a chroot, where no tool runs to leave a request.
 
 This module is the whole of the privileged surface added for installing. There
 are no routes in it, nothing is parsed from the network, and nothing that

@@ -4,9 +4,11 @@ Everything the README leaves out: how a machine is set up, how to check the resu
 
 ## Writing the ready image
 
-Every release carries an image beside the package: Raspberry Pi OS Lite as pi-gen builds it, with the admin tool installed and the same setup job run on it that the one-line script asks for. `.github/workflows/image.yml` builds it from `image/` in this repository, and the release attaches it as `previously-raspberry-pi.img.xz` together with `previously.rpi-imager-manifest`, the list Raspberry Pi Imager reads it from, and a picture of each board for that list. The names stay the same in every release, so `releases/latest/download/` always names the newest.
+Every release has an image for each of the six systems on each of five machines: the NeXTcube Turbo, the NeXTcube Turbo with NeXTdimension, the NeXTstation, the NeXTstation Turbo and the NeXTstation Turbo Color. Each is Raspberry Pi OS Lite as pi-gen builds it, with the admin tool installed, the same setup job run on it that the one-line script asks for, its system on the card and `previous.cfg` describing its machine. Nothing is fetched when the Pi starts, so a card works on a Pi that never sees a network.
 
-Open that file with Raspberry Pi Imager 2, as the README shows, and choose the board and Previously. The Imager opens a file of that type as its list when it is double-clicked, and the same file works with `rpi-imager --repo` and its address. The Imager offers its settings only for an image a list describes, which is why the list is there. The list has an entry for each board, both for the same image, so Previously appears with the drawing of the board chosen a step before, the one the admin shows for it. Set the user name, the hostname, the password and the Wi-Fi as for Raspberry Pi OS. Any names work, and SSH is on, because the admin's Terminal logs in through it.
+`.github/workflows/image.yml` builds the base image from `image/` in this repository once, and `image/derive.sh` makes each of the thirty from it, which `image/os_list.py` names. The images hold NeXT's software and ROMs, so they are published on previous.li's mirror under `https://previous.li/nextfiles/cards/linux/v<version>/` rather than on GitHub. The release attaches `previously.rpi-imager-manifest`, the list Raspberry Pi Imager reads them from, with a picture of each board and of each kind of machine for that list. The list's name stays the same in every release, so `releases/latest/download/` always names the newest.
+
+Open that file with Raspberry Pi Imager 2, as the README shows, and choose the board, the system and the machine. The Imager opens a file of that type as its list when it is double-clicked, and the same file works with `rpi-imager --repo` and its address. The Imager offers its settings only for an image a list describes, which is why the list is there. The list shows each system with the drawing of the board chosen a step before, NeXTSTEP 3.3 first, and the five machines under it. Set the user name, the hostname, the password and the Wi-Fi as for Raspberry Pi OS. Any names work, and SSH is on, because the admin's Terminal logs in through it.
 
 At the first start:
 
@@ -15,7 +17,7 @@ At the first start:
 - The console starts NeXTSTEP once cloud-init is through, which `previously-first-boot.service` sees to on this one start.
 - cloud-init switches itself off for every later start, as on a machine set up with the script.
 
-The image is only as large as what it holds. NeXTSTEP's disk is two gigabytes long and takes up only what NeXTSTEP has written to it, and the root partition is sized by what its files take, so the download stays well under the 2 GiB a release allows.
+An image is only as large as what it holds. A system's disk is two gigabytes long and takes up only what the system has written to it, and the root partition is sized by what its files take, with the margin pi-gen gives Raspberry Pi OS Lite.
 
 ## Setting a machine up with one line
 
