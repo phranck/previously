@@ -1,12 +1,21 @@
-# Builds Previously's image for Raspberry Pi Imager: Raspberry Pi OS Lite as
+# Builds Previously's images for Raspberry Pi Imager: Raspberry Pi OS Lite as
 # pi-gen's Stage 0 to 2 make it, with the package and the setup's install job
-# on top, from image/ in this repository.
+# on top, from image/ in this repository, once, as the base image. Every
+# image the Imager offers is made from that base by image/derive.sh, with one
+# system installed and previous.cfg describing one machine, in a job of its
+# own. image/os_list.py names them and measures each.
 #
-# On an arm64 runner, because the image is arm64 and pi-gen then builds it
-# without emulation. pi-gen is pinned to a commit of its branch arm64, which
-# is where its 64-bit images come from, so only a change in this file changes
-# what it builds with. Raising it means reading the commit off pi-gen's own
-# repository.
+# A pull request and a run by hand make the one image of NeXTSTEP 3.3 on the
+# NeXTcube Turbo, which proves the base and the derivation, and keep it on the
+# run. release.yml asks for every image and, for a tag, puts each on
+# previous.li's mirror rather than on the run, because the images hold NeXT's
+# software and ROMs and the mirror is where they are published.
+#
+# On arm64 runners, because the images are arm64 and pi-gen and the setup's
+# chroot then run without emulation. pi-gen is pinned to a commit of its
+# branch arm64, which is where its 64-bit images come from, so only a change
+# in this file changes what it builds with. Raising it means reading the
+# commit off pi-gen's own repository.
 #
 # Every action is pinned to the commit of a release, for the reason
 # release.yml gives.
@@ -15,11 +24,32 @@ name: Image
 
 on:
   workflow_dispatch:
-  # release.yml builds the image for a release through this.
+    inputs:
+      every:
+        description: Every system on every machine rather than NeXTSTEP 3.3 on the NeXTcube Turbo alone
+        type: boolean
+        default: false
+  # release.yml builds the images for a release through this.
   workflow_call:
-  # A change to how the image is built is built before it is merged: the
-  # stage and this workflow, the package, and the setup that runs in pi-gen's
-  # chroot.
+    inputs:
+      every:
+        description: Every system on every machine rather than NeXTSTEP 3.3 on the NeXTcube Turbo alone
+        type: boolean
+        default: false
+      publish:
+        description: Put each image on previous.li's mirror rather than on the run
+        type: boolean
+        default: false
+    secrets:
+      NEXTFILES_FTP_URL:
+        required: false
+      NEXTFILES_FTP_USER:
+        required: false
+      NEXTFILES_FTP_PASSWORD:
+        required: false
+  # A change to how the images are built is built before it is merged: the
+  # stage, the derivation and this workflow, the package, and the setup that
+  # runs in the chroot.
   pull_request:
     paths:
       - "image/**"
@@ -27,12 +57,14 @@ on:
       - "admin/packaging/**"
       - "admin/display/**"
       - "admin/previously/setup.py"
+      - "admin/previously/systems.py"
+      - "admin/previously/machines.py"
 
 permissions:
   contents: read
 
 jobs:
-  image:
+  base:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 120
     env:
@@ -89,29 +121,164 @@ jobs:
           # Stage 2 is Raspberry Pi OS Lite, and only the stage after it is
           # an image.
           touch "$pigen/stage2/SKIP_IMAGES"
-          # The root partition by what its files take rather than by how long
-          # they say they are, because NeXTSTEP's disk is two gigabytes long
-          # and holds a fraction of that. mke2fs -d keeps its holes. The check
-          # stops a pi-gen whose line reads otherwise from building the image
-          # two gigabytes larger without a word.
-          sed -i 's/du -x --apparent-size -s/du -x -s/' "$pigen/export-image/prerun.sh"
-          grep -q 'du -x -s "${EXPORT_ROOTFS_DIR}"' "$pigen/export-image/prerun.sh"
           { cat image/config; printf 'STAGE_LIST="stage0 stage1 stage2 %s"\n' "$stage"; } \
             > "$pigen/config"
           df -h "$RUNNER_TEMP"
 
-      - name: Build the image
+      - name: Build the base image
         working-directory: ${{ runner.temp }}/pi-gen
         run: |
           sudo ./build.sh
           ls -l deploy
           df -h .
 
-      - name: Keep it on the run
+      - name: Hand it to the jobs that make the images
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: previously-image
+          name: base-image
           path: ${{ runner.temp }}/pi-gen/deploy/*.img.xz
           if-no-files-found: error
           # It is xz already.
           compression-level: 0
+          retention-days: 1
+
+  # Which images to make, from image/os_list.py, so the jobs below and the
+  # list the release writes name the same set.
+  variants:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.named.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+      # The first variant is NeXTSTEP 3.3 on the NeXTcube Turbo.
+      - id: named
+        env:
+          EVERY: ${{ inputs.every }}
+        run: |
+          matrix=$(python3 image/os_list.py matrix)
+          if [ "$EVERY" != true ]; then
+            matrix=$(jq -c '{include: [.include[0]]}' <<< "$matrix")
+          fi
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  card:
+    needs: [base, variants]
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    strategy:
+      fail-fast: true
+      # So the mirror's SFTP server sees a handful of uploads at once rather
+      # than thirty.
+      max-parallel: 6
+      matrix: ${{ fromJSON(needs.variants.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: base-image
+          path: ${{ runner.temp }}/base
+
+      - name: Make the image
+        env:
+          SYSTEM: ${{ matrix.system }}
+          MACHINE: ${{ matrix.machine }}
+          IMAGE: ${{ matrix.image }}
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq parted e2fsprogs fdisk xz-utils
+          sudo image/derive.sh "$RUNNER_TEMP"/base/*.img.xz \
+            "$SYSTEM" "$MACHINE" "$RUNNER_TEMP/$IMAGE"
+          sudo chown "$(id -u)" "$RUNNER_TEMP/$IMAGE"
+
+      - name: Measure it for the list
+        env:
+          SYSTEM: ${{ matrix.system }}
+          MACHINE: ${{ matrix.machine }}
+          IMAGE: ${{ matrix.image }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/facts"
+          python3 image/os_list.py measure "$RUNNER_TEMP/$IMAGE" --system "$SYSTEM" \
+            --machine "$MACHINE" --into "$RUNNER_TEMP/facts/$SYSTEM-$MACHINE.json"
+          cat "$RUNNER_TEMP/facts/$SYSTEM-$MACHINE.json"
+
+      - name: Hand the measurement to the release
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: facts-${{ matrix.system }}-${{ matrix.machine }}
+          path: ${{ runner.temp }}/facts/*.json
+          if-no-files-found: error
+
+      # previous.li's own host keys, so the password goes to no other server.
+      - name: Fetch the mirror's host keys
+        if: inputs.publish
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: phranck/previous.li
+          path: previous.li
+          sparse-checkout: .github/known_hosts
+          sparse-checkout-cone-mode: false
+
+      - name: Put it on the mirror
+        if: inputs.publish
+        env:
+          IMAGE: ${{ matrix.image }}
+          NEXTFILES_FTP_URL: ${{ secrets.NEXTFILES_FTP_URL }}
+          NEXTFILES_FTP_USER: ${{ secrets.NEXTFILES_FTP_USER }}
+          NEXTFILES_FTP_PASSWORD: ${{ secrets.NEXTFILES_FTP_PASSWORD }}
+          KNOWN_HOSTS: previous.li/.github/known_hosts
+        run: |
+          sudo apt-get install -y -qq lftp
+          image/mirror.sh put "$(python3 image/os_list.py folder)" "$RUNNER_TEMP/$IMAGE"
+
+      - name: Keep it on the run, where it is not published
+        if: ${{ !inputs.publish }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.image }}
+          path: ${{ runner.temp }}/${{ matrix.image }}
+          if-no-files-found: error
+          # It is xz already.
+          compression-level: 0
+          retention-days: 7
+
+  # Takes the images of older releases off the mirror once this release's are
+  # all on it. The folder of the release that is public now stays, because
+  # the list on GitHub's latest release points into it until this release is
+  # made public.
+  prune:
+    needs: card
+    if: inputs.publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: phranck/previous.li
+          path: previous.li
+          sparse-checkout: .github/known_hosts
+          sparse-checkout-cone-mode: false
+
+      - name: Remove older releases' images
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEXTFILES_FTP_URL: ${{ secrets.NEXTFILES_FTP_URL }}
+          NEXTFILES_FTP_USER: ${{ secrets.NEXTFILES_FTP_USER }}
+          NEXTFILES_FTP_PASSWORD: ${{ secrets.NEXTFILES_FTP_PASSWORD }}
+          KNOWN_HOSTS: previous.li/.github/known_hosts
+        run: |
+          sudo apt-get install -y -qq lftp
+          public=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          image/mirror.sh prune "$(python3 image/os_list.py folder)" "$public"
