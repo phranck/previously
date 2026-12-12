@@ -111,7 +111,7 @@ jobs:
 
       # The list under one name in every release, so releases/latest/download
       # names the newest, with the picture of each board, which rsvg-convert
-      # draws, and of each kind of machine.
+      # draws.
       - name: List the images for Raspberry Pi Imager
         run: |
           sudo apt-get install -y -qq librsvg2-bin

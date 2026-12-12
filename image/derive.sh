@@ -1,16 +1,16 @@
 #!/bin/bash
 #
 # Makes one image for Raspberry Pi Imager out of the base image pi-gen built:
-# the same card with SYSTEM installed and previous.cfg describing MACHINE, so
-# the Pi boots into NeXTSTEP without a network.
+# the same card with SYSTEM installed and previous.cfg describing the
+# NeXTcube Turbo the setup sets up where nobody chose a machine, so the Pi
+# boots into NeXTSTEP without a network.
 #
-#   sudo image/derive.sh BASE.img.xz SYSTEM MACHINE OUT.img.xz
+#   sudo image/derive.sh BASE.img.xz SYSTEM OUT.img.xz
 #
-# SYSTEM and MACHINE are identifiers from systems.py and machines.py, and the
-# setup refuses any other. Runs as root on an arm64 Linux machine, because the
-# setup runs inside the card's own root in a chroot, the way pi-gen's stage
-# ran it for the base image. image.yml runs it once for every variant
-# os_list.py names.
+# SYSTEM is an identifier from systems.py, and the setup refuses any other.
+# Runs as root on an arm64 Linux machine, because the setup runs inside the
+# card's own root in a chroot, the way pi-gen's stage ran it for the base
+# image. image.yml runs it once for every system os_list.py names.
 #
 # The root partition grows first by what the setup asks to find free before
 # it fetches a system, and shrinks afterwards to what its files take plus the
@@ -19,14 +19,13 @@
 
 set -euo pipefail
 
-if [ "$#" -ne 4 ]; then
-	echo "usage: $0 BASE.img.xz SYSTEM MACHINE OUT.img.xz" >&2
+if [ "$#" -ne 3 ]; then
+	echo "usage: $0 BASE.img.xz SYSTEM OUT.img.xz" >&2
 	exit 2
 fi
 base=$1
 system=$2
-machine=$3
-out=$4
+out=$3
 
 here="$(cd "$(dirname "$0")" && pwd)"
 
@@ -86,7 +85,7 @@ attach
 e2fsck -fy "$partition"
 resize2fs "$partition"
 
-echo "Installing $system for $machine"
+echo "Installing $system"
 mkdir -p "$root"
 mount "$partition" "$root"
 mount "${loop}p1" "$root/boot/firmware"
@@ -106,7 +105,7 @@ fi
 rm -f "$resolv"
 cp -L /etc/resolv.conf "$resolv"
 chroot "$root" env PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=/usr/lib/previously \
-	python3 -m previously.setup install "$system" --machine "$machine"
+	python3 -m previously.setup install "$system"
 rm -f "$resolv"
 if [ -e "$kept" ] || [ -L "$kept" ]; then
 	cp -a "$kept" "$resolv"

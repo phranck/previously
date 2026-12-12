@@ -2,12 +2,11 @@
 # pi-gen's Stage 0 to 2 make it, with the package and the setup's install job
 # on top, from image/ in this repository, once, as the base image. Every
 # image the Imager offers is made from that base by image/derive.sh, with one
-# system installed and previous.cfg describing one machine, in a job of its
-# own. image/os_list.py names them and measures each.
+# system installed and set up as a NeXTcube Turbo, in a job of its own.
+# image/os_list.py names them and measures each.
 #
-# A pull request and a run by hand make the one image of NeXTSTEP 3.3 on the
-# NeXTcube Turbo, which proves the base and the derivation, and keep it on the
-# run. release.yml asks for every image and, for a tag, puts each on
+# A pull request and a run by hand make the one image of NeXTSTEP 3.3, which
+# proves the base and the derivation, and keep it on the run. release.yml asks for every image and, for a tag, puts each on
 # previous.li's mirror rather than on the run, because the images hold NeXT's
 # software and ROMs and the mirror is where they are published.
 #
@@ -26,14 +25,14 @@ on:
   workflow_dispatch:
     inputs:
       every:
-        description: Every system on every machine rather than NeXTSTEP 3.3 on the NeXTcube Turbo alone
+        description: Every system rather than NeXTSTEP 3.3 alone
         type: boolean
         default: false
   # release.yml builds the images for a release through this.
   workflow_call:
     inputs:
       every:
-        description: Every system on every machine rather than NeXTSTEP 3.3 on the NeXTcube Turbo alone
+        description: Every system rather than NeXTSTEP 3.3 alone
         type: boolean
         default: false
       publish:
@@ -58,7 +57,6 @@ on:
       - "admin/display/**"
       - "admin/previously/setup.py"
       - "admin/previously/systems.py"
-      - "admin/previously/machines.py"
 
 permissions:
   contents: read
@@ -153,7 +151,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version-file: .python-version
-      # The first variant is NeXTSTEP 3.3 on the NeXTcube Turbo.
+      # The first variant is NeXTSTEP 3.3.
       - id: named
         env:
           EVERY: ${{ inputs.every }}
@@ -170,9 +168,6 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: true
-      # So the mirror's SFTP server sees a handful of uploads at once rather
-      # than thirty.
-      max-parallel: 6
       matrix: ${{ fromJSON(needs.variants.outputs.matrix) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -189,30 +184,27 @@ jobs:
       - name: Make the image
         env:
           SYSTEM: ${{ matrix.system }}
-          MACHINE: ${{ matrix.machine }}
           IMAGE: ${{ matrix.image }}
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq parted e2fsprogs fdisk xz-utils
-          sudo image/derive.sh "$RUNNER_TEMP"/base/*.img.xz \
-            "$SYSTEM" "$MACHINE" "$RUNNER_TEMP/$IMAGE"
+          sudo image/derive.sh "$RUNNER_TEMP"/base/*.img.xz "$SYSTEM" "$RUNNER_TEMP/$IMAGE"
           sudo chown "$(id -u)" "$RUNNER_TEMP/$IMAGE"
 
       - name: Measure it for the list
         env:
           SYSTEM: ${{ matrix.system }}
-          MACHINE: ${{ matrix.machine }}
           IMAGE: ${{ matrix.image }}
         run: |
           mkdir -p "$RUNNER_TEMP/facts"
           python3 image/os_list.py measure "$RUNNER_TEMP/$IMAGE" --system "$SYSTEM" \
-            --machine "$MACHINE" --into "$RUNNER_TEMP/facts/$SYSTEM-$MACHINE.json"
-          cat "$RUNNER_TEMP/facts/$SYSTEM-$MACHINE.json"
+            --into "$RUNNER_TEMP/facts/$SYSTEM.json"
+          cat "$RUNNER_TEMP/facts/$SYSTEM.json"
 
       - name: Hand the measurement to the release
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: facts-${{ matrix.system }}-${{ matrix.machine }}
+          name: facts-${{ matrix.system }}
           path: ${{ runner.temp }}/facts/*.json
           if-no-files-found: error
 

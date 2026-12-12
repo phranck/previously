@@ -1,14 +1,14 @@
 """What root does to this machine, and the only thing root does.
 
     python3 -m previously.setup
-    python3 -m previously.setup install [SYSTEM] [--machine MACHINE]
+    python3 -m previously.setup install nextstep-3.3
 
 Started by `previously-setup.path` when the admin tool leaves a request in its
 runtime directory. It reads that request, does the work, writes down what it
 is doing as it goes, and ends. The tool itself stays unprivileged: it writes a
-small file and reads another one. The second form names the job, the system
-and the machine itself, which is how the images for Raspberry Pi Imager are
-set up in a chroot, where no tool runs to leave a request.
+small file and reads another one. The second form names the job and the
+system itself, which is how the images for Raspberry Pi Imager are set up in a
+chroot, where no tool runs to leave a request.
 
 This module is the whole of the privileged surface added for installing. There
 are no routes in it, nothing is parsed from the network, and nothing that
@@ -2798,10 +2798,10 @@ def main(argv=None):
 
     @param argv - What follows the program's name, or None for the command
       line this was started with. `previously-setup.service` names nothing,
-      and the request the tool left says what to do. A job, a system and a
-      machine named here are carried out directly, which is how an image is
-      set up in a build's chroot, where no tool runs to leave a request. All
-      three are looked up in the same tables a request's names are.
+      and the request the tool left says what to do. A job and a system named
+      here are carried out directly, which is how an image is set up in a
+      build's chroot, where no tool runs to leave a request. Both are looked
+      up in the same tables a request's names are.
     @returns int, the exit status.
 
     The configuration is read twice, and the second time with the owner's home,
@@ -2842,11 +2842,8 @@ def _named(arguments):
     parser.add_argument("job", help="what to do, as JOBS names it")
     parser.add_argument("system", nargs="?",
                         help="the system to put on the machine, as systems.py names it")
-    parser.add_argument("--machine",
-                        help="the machine a fresh configuration describes, as"
-                             " machines.py names it; DEFAULT_MACHINE where none")
     parsed = parser.parse_args(arguments)
-    return {"do": parsed.job, "system": parsed.system, "machine": parsed.machine}
+    return {"do": parsed.job, "system": parsed.system}
 
 
 def _work_for(request):
