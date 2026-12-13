@@ -1,17 +1,21 @@
-"""The OS list Raspberry Pi Imager reads the image from, held against what the
-Imager asks of an entry and against the release that carries it.
+"""The images for Raspberry Pi Imager and the OS list it reads them from, held
+against what the Imager asks of an entry and against the release that carries
+them.
 
-Nothing here reaches the network: the image is a few bytes compressed the way
-the real one is, and Raspberry Pi's own list is one written down here.
+Nothing here reaches the network: an image is a few bytes compressed the way
+the real ones are, and Raspberry Pi's own list is one written down here.
 """
 
 import hashlib
 import importlib.util
+import json
 import lzma
 import pathlib
 import re
 
 import pytest
+
+from previously import server, systems
 
 #: Where the image's own files live, beside the admin rather than inside it.
 IMAGE = pathlib.Path(__file__).resolve().parent.parent.parent / "image"
@@ -35,51 +39,91 @@ OFFICIAL = {"imager": {"devices": [
 ]}}
 
 
-@pytest.fixture
-def image(tmp_path):
-    """A disk image of a few bytes, compressed with xz as the build does it.
-
-    @returns (pathlib.Path, bytes): the compressed file and what it holds.
-    """
-    held = b"a disk image" * 1000
-    path = tmp_path / "previously-raspberry-pi.img.xz"
-    path.write_bytes(lzma.compress(held))
-    return path, held
+def facts_for(system):
+    """What the measurement of one system's image says, made up but distinct
+    for each system, so an entry showing another's figures is caught."""
+    digest = hashlib.sha256(system.encode()).hexdigest()
+    return {"system": system, "extract_size": 1000 + len(system),
+            "extract_sha256": digest, "image_download_size": 500 + len(system)}
 
 
 @pytest.fixture
-def entries(os_list, image):
-    """@returns list of dict, the entries the list carries for that image."""
-    return os_list.listing(image[0], OFFICIAL, "2026-10-25")["os_list"]
+def every_fact(os_list):
+    """@returns list of dict, the measurements of every image the release builds."""
+    return [facts_for(variant["system"]) for variant in os_list.variants()]
 
 
-def test_there_is_one_entry_for_each_board_with_its_own_picture(os_list, entries):
+@pytest.fixture
+def entries(os_list, every_fact):
+    """@returns list of dict, the entries the list carries."""
+    return os_list.listing(every_fact, OFFICIAL, "2026-12-12")["os_list"]
+
+
+def test_the_release_builds_one_image_for_each_system(os_list):
+    """Six, each named once, NeXTSTEP 3.3 first and the others oldest first."""
+    variants = os_list.variants()
+
+    assert [variant["system"] for variant in variants] == [
+        "nextstep-3.3", "nextstep-2.2", "nextstep-3.0", "nextstep-3.2",
+        "openstep-4.0", "openstep-4.2"]
+    assert len({variant["image"] for variant in variants}) == len(systems.CATALOGUE)
+
+
+def test_the_matrix_the_workflow_runs_is_the_list_of_variants(os_list, capsys):
+    """The workflow takes its jobs from here, so the images it builds and the
+    images the list names are one set."""
+    os_list.main(["matrix"])
+
+    assert json.loads(capsys.readouterr().out) == {"include": os_list.variants()}
+
+
+def test_an_image_is_named_after_its_system(os_list):
+    assert os_list.image_name("nextstep-3.3") == "previously-nextstep-3.3.img.xz"
+
+
+def test_each_board_sees_every_system_once_with_nextstep_3_3_first(entries):
     """The Imager shows only the entries whose devices carry a tag of the board
-    chosen a step before (rpi-imager os-list-schema.json), so each board gets
-    an entry of its own and sees its own drawing beside it."""
-    from previously import server
-
-    assert [entry["devices"] for entry in entries] == [["pi5-64bit"], ["pi4-64bit"]]
-    assert [entry["icon"] for entry in entries] == [
-        os_list.RELEASE_ASSET % (server.RELEASE, "previously-%s.png" % board)
-        for board in ("pi5", "pi4")]
+    chosen a step before (rpi-imager filterOsListWithHWTags), so each board
+    gets an entry of its own for each system."""
+    for tag in ("pi5-64bit", "pi4-64bit"):
+        named = [entry["name"] for entry in entries if entry["devices"] == [tag]]
+        assert named[0] == "NeXTSTEP 3.3"
+        assert sorted(named) == sorted(system.name for system in systems.CATALOGUE)
 
 
-def test_both_entries_write_the_same_image(entries):
-    assert len({(entry["url"], entry["extract_sha256"]) for entry in entries}) == 1
-
-
-def test_an_entry_says_what_the_imager_checks_the_image_against(image, entries):
-    """The Imager checks what it wrote against the size and the digest of the
-    image as it is unpacked, not as it was downloaded (rpi-imager
-    doc/schema-notes.md)."""
-    path, held = image
-
+def test_an_entry_says_it_starts_as_a_nextcube_turbo(entries):
+    """The machine is switched later in the Web Admin, so the entry says which
+    one the card starts as."""
     for entry in entries:
-        assert entry["extract_size"] == len(held)
-        assert entry["extract_sha256"] == hashlib.sha256(held).hexdigest()
-        assert entry["image_download_size"] == path.stat().st_size
-        assert entry["release_date"] == "2026-10-25"
+        assert "NeXTcube Turbo" in entry["description"]
+
+
+def test_an_entry_shows_the_drawing_of_its_board(os_list, entries):
+    for entry in entries:
+        assert entry["icon"] == os_list.RELEASE_ASSET % (
+            server.RELEASE, os_list.ICON % os_list.BOARDS[entry["devices"][0]])
+
+
+def test_an_entry_points_at_its_image_on_the_mirror(entries):
+    """On previous.li rather than on GitHub, because the image holds NeXT's
+    software and ROMs, in the folder of the release that carries this list, so
+    the digest in a list always belongs to the image it names."""
+    for entry in entries:
+        system = next(system for system in systems.CATALOGUE
+                      if system.name == entry["name"])
+        assert entry["url"] == (
+            "https://previous.li/nextfiles/cards/linux/v%s/previously-%s.img.xz"
+            % (server.RELEASE, system.identifier))
+
+
+def test_an_entry_carries_the_measurement_of_its_own_image(os_list, entries,
+                                                           every_fact):
+    by_image = {os_list.image_name(fact["system"]): fact for fact in every_fact}
+    for entry in entries:
+        fact = by_image[entry["url"].rsplit("/", 1)[1]]
+        assert entry["extract_size"] == fact["extract_size"]
+        assert entry["extract_sha256"] == fact["extract_sha256"]
+        assert entry["image_download_size"] == fact["image_download_size"]
 
 
 def test_an_entry_has_every_field_the_imager_requires(entries):
@@ -91,25 +135,52 @@ def test_an_entry_has_every_field_the_imager_requires(entries):
                       "extract_sha256", "image_download_size", "release_date",
                       "devices"):
             assert entry[field], field
+        assert entry["release_date"] == "2026-12-12"
         assert entry["init_format"] == "cloudinit-rpi"
+        assert "subitems" not in entry
 
 
-def test_the_entry_points_at_the_image_of_its_own_release(os_list, entries):
-    """At the release that carries this list rather than at the newest one, so
-    the digest in a list always belongs to the image it names."""
-    from previously import server
-
-    for entry in entries:
-        assert entry["url"] == ("https://github.com/phranck/previously/releases/download/"
-                                "v%s/%s" % (server.RELEASE, os_list.ASSET))
+def test_a_list_missing_an_image_is_refused(os_list, every_fact):
+    """A release whose list offers fewer images than it builds would hide a
+    failed build, so nothing is listed until every image is measured."""
+    with pytest.raises(ValueError):
+        os_list.listing(every_fact[1:], OFFICIAL, "2026-12-12")
 
 
-def test_the_list_carries_the_boards_the_image_is_for_and_no_others(os_list, image):
+def test_the_list_carries_the_boards_the_images_are_for_and_no_others(os_list,
+                                                                      every_fact):
     """Taken from Raspberry Pi's own list by their tags, so the Imager shows
     them as it shows them for Raspberry Pi OS."""
-    devices = os_list.listing(image[0], OFFICIAL, "2026-10-25")["imager"]["devices"]
+    devices = os_list.listing(every_fact, OFFICIAL, "2026-12-12")["imager"]["devices"]
 
     assert [device["name"] for device in devices] == ["Raspberry Pi 5", "Raspberry Pi 4"]
+
+
+def test_a_measurement_is_what_the_imager_checks_the_image_against(os_list, tmp_path):
+    """The Imager checks what it wrote against the size and the digest of the
+    image as it is unpacked, not as it was downloaded (rpi-imager
+    doc/schema-notes.md)."""
+    held = b"a disk image" * 1000
+    image = tmp_path / "image.img.xz"
+    image.write_bytes(lzma.compress(held))
+    into = tmp_path / "facts.json"
+
+    os_list.main(["measure", str(image), "--system", "nextstep-3.3",
+                  "--into", str(into)])
+
+    assert json.loads(into.read_text(encoding="utf-8")) == {
+        "system": "nextstep-3.3", "extract_size": len(held),
+        "extract_sha256": hashlib.sha256(held).hexdigest(),
+        "image_download_size": image.stat().st_size}
+
+
+def test_the_mirror_folder_is_the_one_the_entries_point_into(os_list, capsys, entries):
+    os_list.main(["folder"])
+    folder = capsys.readouterr().out.strip()
+
+    for entry in entries:
+        assert entry["url"] == "https://previous.li/%s/%s" % (
+            folder, entry["url"].rsplit("/", 1)[1])
 
 
 def test_a_picture_is_the_admins_own_drawing_of_its_board(os_list):
@@ -133,16 +204,14 @@ def test_a_picture_is_square_and_keeps_the_drawing_whole(os_list):
         re.search(r"<svg[^>]*>", drawing).group(0), "")
 
 
-def test_the_release_attaches_the_image_and_its_list_under_these_names(os_list):
-    """The release workflow names the image and the list names it too, so the
-    two have to agree, and a link to releases/latest/download needs the same
-    name in every release. The list is a file Raspberry Pi Imager opens with a
-    double click, which it does for the type .rpi-imager-manifest (rpi-imager
-    src/main.cpp), and it is the one place that name is written."""
+def test_the_release_attaches_the_list_and_no_image(os_list):
+    """The list is a file Raspberry Pi Imager opens with a double click, which
+    it does for the type .rpi-imager-manifest (rpi-imager src/main.cpp), under
+    one name in every release, so releases/latest/download names the newest.
+    The images go to the mirror, never onto a GitHub release."""
     workflow = (IMAGE.parent / ".github" / "workflows" / "release.yml").read_text(
         encoding="utf-8")
 
-    assert os_list.ASSET in workflow
     assert "os_list.py" in workflow
     assert os_list.LIST.endswith(".rpi-imager-manifest")
-    assert "os-list.json" not in workflow
+    assert ".img.xz" not in workflow

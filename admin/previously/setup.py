@@ -7,8 +7,8 @@ Started by `previously-setup.path` when the admin tool leaves a request in its
 runtime directory. It reads that request, does the work, writes down what it
 is doing as it goes, and ends. The tool itself stays unprivileged: it writes a
 small file and reads another one. The second form names the job and the
-system itself, which is how the image is set up in pi-gen's chroot, where no
-tool runs to leave a request.
+system itself, which is how the images for Raspberry Pi Imager are set up in a
+chroot, where no tool runs to leave a request.
 
 This module is the whole of the privileged surface added for installing. There
 are no routes in it, nothing is parsed from the network, and nothing that
@@ -2799,8 +2799,8 @@ def main(argv=None):
     @param argv - What follows the program's name, or None for the command
       line this was started with. `previously-setup.service` names nothing,
       and the request the tool left says what to do. A job and a system named
-      here are carried out directly, which is how an image is set up in
-      pi-gen's chroot, where no tool runs to leave a request. Both are looked
+      here are carried out directly, which is how an image is set up in a
+      build's chroot, where no tool runs to leave a request. Both are looked
       up in the same tables a request's names are.
     @returns int, the exit status.
 
