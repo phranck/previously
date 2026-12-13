@@ -29,7 +29,7 @@ from .password import (COOKIE, LARGEST, SESSION_SECONDS, SMALLEST, Attempts, Ses
 
 #: The release this tool belongs to. The one place it is written down, and
 #: what packaging/build.py reads to number a package.
-RELEASE = "1.13.0"
+RELEASE = "1.14.0"
 
 #: The product this tool is part of, which the admin's About panel shows as
 #: its title (`GET /api/pi`).
