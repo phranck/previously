@@ -1,14 +1,15 @@
-# Draws Previously's shutdown picture, the board of the boot picture with
-# "Shutting down..." under it, when the Pi shuts down or restarts.
+# Draws Previously's shutdown screen, the boot screen of the NeXT previous.cfg
+# names with "Shutting down..." under the wordmark, when the Pi shuts down or
+# restarts.
 #
 # It does its work when it stops. The console's unit wants it, and it is
 # ordered before the console, so systemd stops it after the console on the way
 # down: cage has given the screen back by then and the text console has
-# redrawn it, and nothing draws after this. The picture stands until the Pi
+# redrawn it, and nothing draws after this. The screen stands until the Pi
 # goes dark, whichever way the shutdown was asked for.
 
 [Unit]
-Description=Previously's shutdown picture
+Description=Previously's shutdown screen
 Documentation=https://github.com/phranck/previously
 Before=previously-console.service
 
@@ -22,7 +23,10 @@ ExecStop=-/usr/bin/python3 -m previously.splash fb0 shutdown
 Environment=PYTHONPATH=/usr/lib/previously
 # Nothing of its own beside the modules, as the service says of itself.
 Environment=PYTHONDONTWRITEBYTECODE=1
-# A user of its own for the moment it runs, in the group the framebuffer
-# belongs to, which is all this writes.
-DynamicUser=yes
-SupplementaryGroups=video
+# As root, because which NeXT to show is in the home of the user who owns the
+# emulator, which nobody else may read. It writes the framebuffer and nothing
+# else.
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateNetwork=yes
+NoNewPrivileges=yes

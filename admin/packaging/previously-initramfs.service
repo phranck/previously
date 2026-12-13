@@ -1,13 +1,14 @@
-# Builds the initramfs of the running kernel again where its boot picture did
-# not fit the screen or the board this boot found, which the package's script
-# in local-bottom says by leaving the file the condition names. The next boot
-# then draws the picture from the initramfs again. previously-initramfs.timer
-# starts this two minutes after the boot, once the emulator has started and
-# fb0 has the size the boot gave it, which is the size the hook lays the
-# picture out for.
+# Builds the initramfs of the running kernel again where its boot screen did
+# not fit the screen this boot found, or nothing was laid out for it, which
+# the package's script in local-bottom and previously-splash@.service say by
+# leaving the file the condition names. The hook lays the screens out for this
+# screen as it builds, and the next boot draws them again.
+# previously-initramfs.timer starts this two minutes after the boot, once the
+# emulator has started and fb0 has the size the boot gave it, which is the
+# size the hook lays the screens out for.
 
 [Unit]
-Description=Previously's boot picture, laid out again for this screen
+Description=Previously's boot screen, laid out again for this screen
 Documentation=https://github.com/phranck/previously
 ConditionPathExists=/run/previously-initramfs-stale
 
