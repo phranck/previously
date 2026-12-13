@@ -204,6 +204,135 @@ def test_a_picture_is_square_and_keeps_the_drawing_whole(os_list):
         re.search(r"<svg[^>]*>", drawing).group(0), "")
 
 
+@pytest.fixture(scope="module")
+def boot_check():
+    """`image/boot_check.py`, imported by path, as `os_list` is."""
+    spec = importlib.util.spec_from_file_location("boot_check", IMAGE / "boot_check.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+#: The disk identifier of the image the tests make, and the lines pi-gen and
+#: the setup write for it, as the images hold them.
+DISK_ID = "73c4e3e2"
+CMDLINE = ("console=serial0,115200 console=tty3 root=PARTUUID=73c4e3e2-02"
+           " rootfstype=ext4 fsck.repair=yes rootwait resize quiet loglevel=0"
+           " logo.nologo vt.global_cursor_default=0 systemd.show_status=false\n")
+CMDLINE_COPY = ("console=serial0,115200 console=tty1 root=PARTUUID=73c4e3e2-02"
+                " rootfstype=ext4 fsck.repair=yes rootwait resize\n")
+FSTAB = ("proc            /proc           proc    defaults          0       0\n"
+         "PARTUUID=73c4e3e2-01  /boot/firmware  vfat    defaults          0       2\n"
+         "PARTUUID=73c4e3e2-02  /               ext4    defaults,noatime  0       1\n")
+
+
+@pytest.fixture
+def card(tmp_path):
+    """An image's first sector as pi-gen writes it, a FAT boot partition and
+    a Linux root, and its root with the three files the check reads.
+
+    @returns (pathlib.Path, pathlib.Path): the image and the root.
+    """
+    sector = bytearray(512)
+    sector[440:444] = bytes.fromhex(DISK_ID)[::-1]
+    sector[446 + 4] = 0x0C
+    sector[446 + 16 + 4] = 0x83
+    sector[510:512] = b"\x55\xaa"
+    image = tmp_path / "card.img"
+    image.write_bytes(bytes(sector))
+    root = tmp_path / "root"
+    (root / "boot" / "firmware").mkdir(parents=True)
+    (root / "etc").mkdir()
+    (root / "boot" / "firmware" / "cmdline.txt").write_text(CMDLINE, encoding="utf-8")
+    (root / "boot" / "firmware" / "cmdline.txt.previously.backup").write_text(
+        CMDLINE_COPY, encoding="utf-8")
+    (root / "etc" / "fstab").write_text(FSTAB, encoding="utf-8")
+    return image, root
+
+
+def test_an_image_that_names_its_partitions_by_partuuid_starts_from_any_disk(
+        boot_check, card):
+    """An SD card, a USB stick and an NVMe drive give the kernel three names
+    for one disk, and the partition table's identifier is what they share."""
+    assert boot_check.problems(*card) == []
+    assert boot_check.main([str(path) for path in card]) == 0
+
+
+@pytest.mark.parametrize("node", ["/dev/mmcblk0p2", "/dev/sda2", "/dev/nvme0n1p2"])
+def test_an_image_whose_root_is_one_kind_of_disk_is_refused(boot_check, card, node):
+    image, root = card
+    cmdline = root / "boot" / "firmware" / "cmdline.txt"
+    cmdline.write_text(CMDLINE.replace("PARTUUID=73c4e3e2-02", node), encoding="utf-8")
+
+    assert boot_check.problems(image, root)
+    assert boot_check.main([str(image), str(root)]) == 1
+
+
+def test_the_copy_the_remove_job_puts_back_is_held_to_the_same(boot_check, card):
+    """The remove job puts the setup's copy of the command line back, and a
+    copy still naming pi-gen's ROOTDEV boots from no disk at all."""
+    image, root = card
+    (root / "boot" / "firmware" / "cmdline.txt.previously.backup").write_text(
+        CMDLINE_COPY.replace("PARTUUID=73c4e3e2-02", "ROOTDEV"), encoding="utf-8")
+
+    assert boot_check.problems(image, root) == [
+        "boot/firmware/cmdline.txt.previously.backup names the root as"
+        " root=ROOTDEV rather than root=PARTUUID=73c4e3e2-02"]
+
+
+def test_a_root_of_another_disk_identifier_is_refused(boot_check, card):
+    """A partition table written again with a new identifier leaves the
+    command line pointing at a disk that is not there."""
+    image, root = card
+    sector = bytearray(image.read_bytes())
+    sector[440:444] = bytes.fromhex("0badcafe")[::-1]
+    image.write_bytes(bytes(sector))
+
+    assert len(boot_check.problems(image, root)) == 4
+
+
+def test_a_command_line_without_rootwait_is_refused(boot_check, card):
+    """A USB stick appears after the kernel first looks for its root, and
+    without `rootwait` the kernel gives up before it does."""
+    image, root = card
+    (root / "boot" / "firmware" / "cmdline.txt").write_text(
+        CMDLINE.replace(" rootwait", ""), encoding="utf-8")
+
+    assert boot_check.problems(image, root) == [
+        "boot/firmware/cmdline.txt does not wait for the root (rootwait)"]
+
+
+def test_an_fstab_naming_a_device_node_is_refused(boot_check, card):
+    image, root = card
+    (root / "etc" / "fstab").write_text(
+        FSTAB.replace("PARTUUID=73c4e3e2-01", "/dev/mmcblk0p1"), encoding="utf-8")
+
+    assert boot_check.problems(image, root) == [
+        "etc/fstab names a device node only one kind of disk has",
+        "fstab mounts /boot/firmware from /dev/mmcblk0p1 rather than"
+        " PARTUUID=73c4e3e2-01"]
+
+
+def test_a_root_that_is_not_the_second_partition_is_refused(boot_check, card):
+    """Raspberry Pi OS's initramfs grows the root at the first boot only where
+    it is the second partition (scripts/local-premount/resize_early)."""
+    image, root = card
+    sector = bytearray(image.read_bytes())
+    sector[446 + 16 + 4] = 0
+    image.write_bytes(bytes(sector))
+
+    assert boot_check.problems(image, root) == [
+        "partition 2 is of type none rather than 0x83"]
+
+
+def test_every_image_is_checked_before_it_is_compressed():
+    """derive.sh makes every image the Imager offers, so the check runs there,
+    on the image as it ships."""
+    derive = (IMAGE / "derive.sh").read_text(encoding="utf-8")
+
+    assert derive.index('boot_check.py" "$card" "$root"') < derive.index('xz -T0')
+
+
 def test_the_release_attaches_the_list_and_no_image(os_list):
     """The list is a file Raspberry Pi Imager opens with a double click, which
     it does for the type .rpi-imager-manifest (rpi-imager src/main.cpp), under
