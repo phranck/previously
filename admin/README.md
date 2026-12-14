@@ -12,7 +12,7 @@ make browser      # what only a browser can show, in Safari Technology Preview
 
 ## What it needs installed
 
-**To run, on the Pi**, four things beyond what Raspberry Pi OS already has: `cage`, `xwayland`, `7zip`, and Previous itself out of the Window Maker Live archive. The package brings `xwayland`, because the console has Previous draw through it, and the one-liner has the helper install the rest.
+**To run, on the Pi**, four things beyond what Raspberry Pi OS already has: `cage`, `xwayland`, `7zip`, and Previous itself out of the Window Maker Live archive. The package brings `xwayland`, because the console has Previous draw through it, and the image build uses the setup helper to install the rest.
 
 The rest is the system's own and is assumed rather than installed: `systemd` for `systemctl`, `procps` for `pgrep` and `ps`, `raspi-utils-core` for `vcgencmd`, and `python3`. A Pi without `vcgencmd` still runs this; the window shows one reading fewer, because every reading in `pi.py` answers with nothing rather than failing.
 
@@ -24,7 +24,7 @@ What each is for: `cage` is the compositor the emulator runs in, `xwayland` is t
 
 Whether a machine booted is read from Previous's own grab, which that keyboard asks for with Previous's shortcut. A screen of one color is a machine that did not boot, and `png.py` reads the picture with the standard library alone.
 
-**To work on it**, what `requirements-check.txt` names as well. Those packages are not on the Pi and `install.sh` does not put them there, because nothing in running the service needs them. They go into a virtual environment made from the Python the Pi runs, which `.python-version` at the root names. On the Pi that is its own, and on a Mac Homebrew has it as `python@` with that version. `make check` refuses any other Python, because code that needs a newer one would pass here and fail on the Pi.
+**To work on it**, what `requirements-check.txt` names as well. Only the development environment needs these packages. They go into a virtual environment made from the Python the Pi runs, which `.python-version` at the root names. On the Pi that is its own, and on a Mac Homebrew has it as `python@` with that version. `make check` refuses any other Python, because code that needs a newer one would pass here and fail on the Pi.
 
 ```bash
 make venv                                            # once, and again whenever .python-version changes
@@ -89,7 +89,7 @@ display/build.sh
 python3 packaging/build.py
 ```
 
-On the Pi itself, `install.sh` run from a checkout compiles it with `make` before it builds the package. The package is `Architecture: arm64` because of this library. A release still attaches it as `previously_all.deb`, which is the name every installed version fetches its update from.
+The package is `Architecture: arm64` because of this library. A release still attaches it as `previously_all.deb`, which is the name every installed version fetches its update from.
 
 **The interface shows the release and drops the build.** `words.released` is the one place that decides it, so `1.0.0+35.g553551d` reads as `1.0.0` in the Raspberry Pi window and in the About panel. What is dropped is not lost: it is what apt orders packages by, it is still in every answer the API gives, and `dpkg-query -W previously` on the Pi says it in full. On a screen it costs the whole line and buys nothing. The emulator's own version is left whole, because `4.3-0wmlive1` is what that package is called and `4.3` would name a version that does not exist.
 
@@ -232,7 +232,7 @@ The eleven in `machines.py` are System configurations and cannot be changed. Wha
 
 **They live in one file in the home**, `~/.config/previously/machines.json`, one directory along from the emulator's own configuration. In the home rather than under `/var/lib`, because they are the person's: what the service keeps under `/var/lib` is its own, being the hash of the password and the digest of its last write, and `apt purge` takes that with it. It must not take away the machines somebody built, any more than it takes `previous.cfg` or the disk image. One file rather than one per configuration, because a name is not a file name: a file each would need a second answer to what a configuration is called, and the two would part company the first time one was renamed. It is written beside itself and moved into place, so a write that fails halfway leaves the file as it was.
 
-**It runs as whoever the card was made with, or whoever ran the one-liner.** The unit names nobody. `postinst` writes the user into `/etc/systemd/system/previously.service.d/owner.conf` beside it: the user in an owner file already there, so an upgrade keeps it, otherwise the user with UID 1000, which is the one Raspberry Pi Imager creates under whatever name was chosen there. `install.sh` writes the user running it into a missing owner file before the package goes in, so the one-liner sets Previously up for that user, whichever it is. Previously names no user of its own. A machine with neither is refused by `preinst` before anything is unpacked. Without the owner file the unit does not start at all, because it would run as root. The helper reads the same file, so both halves work in the same home.
+**It runs as the user configured for the card.** The unit names nobody. `postinst` writes the user into `/etc/systemd/system/previously.service.d/owner.conf` beside it: the user in an owner file already there, so an upgrade keeps it, otherwise the user with UID 1000, which is the one Raspberry Pi Imager creates under whatever name was chosen there. Previously names no user of its own. A machine with neither is refused by `preinst` before anything is unpacked. Without the owner file the unit does not start at all, because it would run as root. The helper reads the same file, so both halves work in the same home.
 
 **A renamed owner is followed at the next boot.** Raspberry Pi OS renames the first user at the first boot of an image to the name set in Raspberry Pi Imager, and `rename-user` does the same later. The user's files move into a home of the new name, while the owner file, the console and `previous.cfg` still name the old one. `previously-owner.service` runs before the service and the console start, which is after cloud-init has renamed the user, and where the owner file names a user who is gone, it points all three at the user with UID 1000 and their home. Its condition asks in the shell first, so a boot whose owner is there starts no Python.
 
@@ -405,15 +405,15 @@ Stopping writes that file, presses F10 and waits for the guest to go. Starting r
 
 The interface's `app/system.js` is the one place that decides all of this, and every control that changes something says there what it needs. previously-admin's `tests/test_page.py` fails for a button that does not.
 
-## Installing from the browser
+## Managing the system from the browser
 
-Somebody with a bare Raspberry Pi OS installs one package and does everything else in a browser. What that takes is root, twenty-five times over: apt sources, packages, files in `/etc/systemd/system`, the kernel's command line in `/boot/firmware`. The tool has none of that and gets none of it.
+The Web Admin delegates privileged changes to a helper. These include package installation, apt sources, systemd units and changes to the kernel command line.
 
-**A second program has it, and knows one job.** `previously-setup.path` watches for `/run/previously/setup`, and the unit it starts runs `previously/setup.py` as root. That file is the whole of the privileged surface: no routes, nothing parsed from the network, and nothing that arrives from a browser is ever a path, a URL or a command. The image build runs the same program in a chroot with the job and the system on its command line, `python3 -m previously.setup install nextstep-3.3`, because no tool runs there to leave a request.
+**A second program has it, and knows one job.** `previously-setup.path` watches for `/run/previously/setup`, and the unit it starts runs `previously/setup.py` as root. That file is the whole of the privileged surface: no routes, nothing parsed from the network, and nothing that arrives from a browser is ever a path, a URL or a command. The image build runs `python3 -m previously.setup install` in a chroot to prepare the base image. `image/derive.sh` adds the chosen NeXT system to each image.
 
-**A request is three names.** A job, a system and a machine. Every one of them is looked up in a table that ships with this package, and a name that is not in its table refuses the whole request before anything is touched. So the disk image, which was the one free value in the whole of `install.sh`, stops being free: the helper is asked for one of six systems by name and holds the addresses itself.
+**A request is three names.** A job, a system and a machine. Every one of them is looked up in a table that ships with this package, and a name that is not in its table refuses the whole request before anything is touched. The helper is asked for one of six systems by name and holds the addresses itself.
 
-The jobs are `install`, which is what the one-liner asks for and takes a system with it; `update` and `remove` for the emulator; `fetch` and `forget` for one system's disk; `back-up` and `restore` for a copy of one; and `update-tool`, which replaces this tool itself.
+The jobs are `install`, for the emulator and an optional system; `update` and `remove` for the emulator; `fetch` and `forget` for one system's disk; `back-up` and `restore` for a copy of one; and `update-tool`, which replaces this tool itself.
 
 **The request is read carefully, because the directory it sits in is not root's.** It is opened without following a link, checked for being an ordinary file and read no further than four kilobytes, and it is taken away before any of the work starts, so the unit watching for it cannot start the same run twice.
 
@@ -447,7 +447,7 @@ A line under the group says what each button does. Update is not there at all un
 
 **What it costs is in the question rather than in the failure.** Fetching one says what it travels as, what it becomes, and what would be left on the card. A card that fills up during an unpack leaves a half written image and a person with no idea why.
 
-**A system that will not fit is refused before anything goes onto the card.** It needs room for its disk and a margin of half a gigabyte. On a machine without the emulator it also needs room for the packages that are installed before it: 536 MB for the tools and 91 MB for the emulator on Raspberry Pi OS Lite. What apt-get downloads to install them is cleared once they are in. The service refuses such a request before it leaves it, so the window says at once what is needed and what is free, and that sentence stays until something else is asked. The helper asks the same question in its first step, because `install.sh` leaves its request without going through the service, and once more before it fetches, because what is free changes with everything else on the machine.
+**A system that will not fit is refused before anything goes onto the card.** It needs room for its disk and a margin of half a gigabyte. On a machine without the emulator it also needs room for the packages that are installed before it: 536 MB for the tools and 91 MB for the emulator on Raspberry Pi OS Lite. What apt-get downloads to install them is cleared once they are in. The service refuses such a request before it leaves it, so the window says at once what is needed and what is free, and that sentence stays until something else is asked. The helper asks the same question in its first step and once more before it fetches, because what is free changes with everything else on the machine.
 
 **Swap stays in memory, so an 8 GB card has room for a system.** Raspberry Pi OS keeps swap in memory and, by default, a file of up to 2 GB on the card as well. The package installs `/usr/lib/rpi/swap.conf.d/50-previously.conf`, which sets rpi-swap to memory alone, and rpi-swap removes the file at the next boot. Until that boot the room is not there to unpack into, and the setup never restarts a machine in the middle of a run. So a system that fits only once the file is gone is refused with a sentence that says a restart frees that room, and after the restart it fits. A drop-in in `/etc/rpi/swap.conf.d/` that sorts after this one overrides it.
 
@@ -463,11 +463,9 @@ A line under the group says what each button does. Update is not there at all un
 
 **A machine with nothing on it opens into this window.** `GET /api/status` says whether the emulator is installed, whether a system is on the card and whether there is a configuration, and a machine missing any of the three is not set up. The Info window then says "not set up" rather than drawing a machine it cannot read, the buttons that would switch something on are off, and the Installer is put in front of whoever arrived. That answer comes from the service because it is the same question the installer's own steps ask before they decide what to skip, and because a Pi with nothing on it and a Pi that cannot be reached look identical to a page that has to guess.
 
-**The one-liner is this same job.** `install.sh` installs the tool, asks the helper for `install` with NeXTSTEP 3.3, and shows each step as the helper reports it, with a spinner beside the one that is running. What apt and dpkg print goes to a log file, which the script names only where something failed. A step that fails is put back by the helper, and the Installer window says why and can try again. `tests/test_install.py` holds the script's request, its paths and its words for each step to the helper and to the English catalog.
-
 ### Replacing the tool itself
 
-The Raspberry Pi window says which version is here and which is published, and where they differ it marks the newer one and offers a button. That a newer one is out is said by a notification, whichever window is in front. Pressing it is the whole of updating this tool: no terminal, no `sudo`, and nothing to copy. `install.sh --update-admin` still does the same thing from a shell and is what a machine with no tool on it needs.
+The Raspberry Pi window says which version is here and which is published, and where they differ it marks the newer one and offers a button. That a newer one is out is said by a notification, whichever window is in front. Pressing it is the whole of updating this tool: no terminal, no `sudo`, and nothing to copy.
 
 **It is the same helper and the same road.** `update-tool` is a job of `setup.py`, so the request mechanism, the progress record, the allow-listed fetch and the reversal of a run that failed are the ones already described above rather than a second set beside them. The service writes the name of one job into a file and holds no privilege, exactly as it does for an installation.
 
@@ -481,7 +479,7 @@ The Raspberry Pi window says which version is here and which is published, and w
 
 **That is why the record is root's and not the service's.** The helper writes how far it has got into `/run/previously-setup`, which carries `RuntimeDirectoryPreserve=yes` and therefore outlives the service being replaced. The page reads the same run before and after: while there is no answer it says the tool is being put in place rather than claiming no contact, and when the new service answers it reads the finished record out of the same file and says which version is now talking to it. Nothing about the run is ever held in the browser.
 
-**A failure leaves the tool that is here running**, which is the safe direction, and nothing is reversed for the same reason `install.sh --update-admin` records no undo: taking a working tool away to answer for a replacement that never happened is worse than the failure. What the window says is which step stopped it and why, in this interface's own words.
+**A failed update leaves the current tool running.** The window identifies the failed step and explains the error.
 
 **What the release says about itself** is read in Preview, through the Release Notes button beside that line. The notes come with the answer GitHub already gave, so nothing is fetched for them, and they have an address of their own because the answer the window polls is asked every two seconds and these are thousands of characters asked for once.
 
@@ -644,7 +642,7 @@ A thing with a `value` can be lifted and carried, and a window with `drop` takes
 
 ## What is written and what ships
 
-The interface is the submodule `../previously-admin/`, pinned to a tag of [phranck/previously-admin](https://github.com/phranck/previously-admin). That repository holds its sources in `interface/`, what a browser is given in `web/`, the kit and the tools that draw its pictures in `design/`, and the tests that hold all of it together, and its README says how each is made. This service serves `web/` and writes none of it. A checkout fetches it with `git submodule update --init`, and `install.sh` does that on its own where it builds the package from a checkout.
+The interface is the submodule `../previously-admin/`, pinned to a tag of [phranck/previously-admin](https://github.com/phranck/previously-admin). That repository holds its sources in `interface/`, what a browser is given in `web/`, the kit and the tools that draw its pictures in `design/`, and the tests that hold all of it together, and its README says how each is made. This service serves `web/` and writes none of it. A checkout fetches it with `git submodule update --init`.
 
 A newer interface is a new tag there and a new pin here. The tag is the number `previously-admin/interface/version.js` holds, which the About panel shows as "Web Admin 1.2.0" under the version, and a release's draft lists it beside Previously's own in a table under the notes (`packaging/parts.py`). `tests/test_interface_contract.py` holds the pinned tag to this service: every window an application opens is in its markup, and every answer, setting, job, step and board word the service can name has its sentence in the catalogs. A tag that falls behind the service fails here before it is packaged.
 

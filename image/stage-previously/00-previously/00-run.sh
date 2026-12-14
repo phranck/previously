@@ -1,7 +1,6 @@
 #!/bin/bash -e
 
-# Puts Previously on the card the way install.sh does: the package, then the
-# setup's install job, through the same code. No system yet: this is the base
+# Install the admin package and run its setup helper. This is the base
 # image, and image/derive.sh installs one system for one machine into each
 # image made from it. The package runs the tool as the first user, pi until
 # Raspberry Pi Imager renames them at the first boot, and

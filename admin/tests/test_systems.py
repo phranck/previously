@@ -111,10 +111,8 @@ def test_a_disk_fetched_by_this_tool_is_found(tmp_path):
     assert systems.disk_in(tmp_path, system) == disk
 
 
-def test_a_disk_install_sh_left_behind_is_found_too(tmp_path):
-    """That script unpacks the archive as it comes, which leaves the disk
-    inside a folder named after the archive. A machine set up that way is one
-    to recognize rather than to fetch a second copy for."""
+def test_a_disk_in_the_original_archive_folder_is_found_too(tmp_path):
+    """Recognize disks in older layouts without fetching a second copy."""
     system = systems.find("nextstep-3.3")
     folder = tmp_path / "Nextstep 3.3 HD Image With Previous"
     folder.mkdir()

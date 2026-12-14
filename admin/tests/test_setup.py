@@ -187,8 +187,7 @@ def test_every_name_in_a_request_is_looked_up():
 
 
 def test_a_request_with_no_machine_gets_the_cube_with_the_turbo_board():
-    """Neither the one-liner nor the Installer window names a machine, so both
-    end up with the same one."""
+    """An install request can omit the machine."""
     machine = setup.asked_for({"do": "install"})[3]
 
     assert machine.identifier == setup.DEFAULT_MACHINE
@@ -1667,8 +1666,7 @@ def test_a_card_too_small_for_the_system_is_refused_in_the_first_step(
     """The steps in front of the system put minutes of packages on the card,
     and a refusal at the system step takes every one of them off again. The
     first step changes nothing, so that is where a card that is too small is
-    refused. `install.sh` leaves its request without asking the service, so
-    the service refusing first does not cover it."""
+    refused even when the helper runs independently of the service."""
     taken = []
     monkeypatch.setattr(setup, "STEPS", {
         **setup.STEPS,
@@ -2750,8 +2748,7 @@ def test_a_reporting_command_that_stops_answering_is_ended():
 
 
 def test_installing_packages_says_how_far_dpkg_has_got(tmp_path, commands):
-    """A step that installs a hundred packages takes minutes, so the window
-    and the one-liner are told the percentage as it comes."""
+    """The Installer window receives the percentage as packages are installed."""
     work = work_in(tmp_path)
     work.at("tools", 1)
 

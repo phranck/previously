@@ -395,7 +395,7 @@ def disks(settings):
     """Two systems on the card, and the configuration booting neither of them.
 
     Neither, because the fixture's file points at a disk this folder does not
-    hold, which is the state of a machine that was set up by `install.sh`.
+    hold, as on a machine configured with a disk outside this folder.
     """
     where = settings.disks
     where.mkdir(parents=True, exist_ok=True)

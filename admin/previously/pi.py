@@ -75,7 +75,7 @@ BOOT_ID = pathlib.Path("/proc/sys/kernel/random/boot_id")
 #: What the console writes down when the emulator ends badly, inside the
 #: service's own runtime directory. One line each, and the whole file is gone
 #: at every boot because that directory is a tmpfs. `setup.py` writes the line
-#: that writes it, and `install.sh` carries the same lines.
+#: that writes it.
 CRASHES = "crashes"
 
 

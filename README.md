@@ -15,11 +15,9 @@
 
 A Raspberry Pi 4 or 5 that starts straight into NeXTSTEP. No desktop behind it, no login to get past, nothing on the screen but the gray NeXT panel. The emulator underneath is [Previous](https://previous.nextcommunity.net/), and the machine it pretends to be is a NeXTcube Turbo, one of eleven it can be. On a monitor larger than the NeXT's own 1120 by 832, NeXTSTEP fills the screen and stays sharp.
 
-A ready image or one line sets all of it up, and afterwards a web admin takes over that looks like the machine it configures.
+Raspberry Pi Imager writes the system to a card. After the first boot, the Web Admin lets you manage the machine from a browser.
 
 ## Installing it
-
-There are two ways, and both end in the same machine.
 
 **Write the ready image** to a card or a USB stick of 8 GB or more:
 
@@ -30,16 +28,6 @@ There are two ways, and both end in the same machine.
 
 The card holds the system you chose, so the Pi starts straight into it without a network, as a NeXTcube Turbo. The admin answers at `http://<hostname>.local:8810`, and that is where you switch to another machine.
 
-**Or install it on Raspberry Pi OS Lite**, 64 bit, based on Debian 13, on a Raspberry Pi 4 or 5. On the Pi, over SSH:
-
-```bash
-curl -fsSL https://previous.li/install.sh | bash
-```
-
-That is the whole of it. It installs the admin tool, then the emulator, a NeXTSTEP 3.3 disk, the console and the sound, and shows each step as it runs. At the end NeXTSTEP starts on the Pi's screen, and the script says where the admin is, which is `http://<your-pi>.local:8810`. Open it, choose a password, and that is what it asks for whenever something changes the machine.
-
-A step that fails puts back what it changed. The Installer window in the admin then says what went wrong and can try again.
-
 ## The admin
 
 Machines, drives and displays are things you pick rather than values you type. Complete configurations move by drag and drop, and any of them can be changed and kept as your own. It answers on the network, so the Pi never needs a keyboard of its own. Its Activity Monitor shows what every core of the Pi is doing as a row of LEDs, twice a second.
@@ -49,7 +37,7 @@ The icons are the original files out of a NeXTSTEP 3.3 disk image, the window bu
 ## More
 
 - [previous.li](https://previous.li/) is the page this installs from.
-- [Running it](docs/running-it.md) covers the rest: what the script touches, how to check the result, how to update the emulator and the admin, and how to get back into a machine whose screen now belongs to a NeXT.
+- [Running it](docs/running-it.md) covers the rest: how the image is built, how to check the result, how to update the emulator and the admin, and how to get back into a machine whose screen now belongs to a NeXT.
 
 ## Thanks
 

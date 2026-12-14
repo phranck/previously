@@ -173,11 +173,9 @@ def disk_in(disks, system):
     @param system - A System.
     @returns pathlib.Path or None
 
-    Two places, because `install.sh` got there first. It unpacks the archive as
-    it comes, which leaves the disk inside a folder named after the archive, and
-    a machine set up that way is one this must recognize rather than fetch a
-    second copy for. Anything fetched from here is one file named after the
-    system.
+    Older installations kept the disk in the directory from the archive.
+    Recognize those disks to avoid fetching a second copy. New downloads
+    use one file named after the system.
     """
     named = disks / disk_name(system)
     if named.is_file():
