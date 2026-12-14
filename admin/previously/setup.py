@@ -24,12 +24,9 @@ a reboot. Each step skips what it finds already done. Every step that changes
 something records how to undo exactly that, and a failure walks the record
 backwards.
 
-These steps are written here and nowhere else. `install.sh` installs this tool
-and asks for the `install` job, which is the job the Installer window asks for
-too, and the image build asks for it on the command line. The package's
-postinst calls `refresh_console` and `refresh_archive` from here, which is how
-a console and an archive source that are already there follow the tool from
-one version to the next.
+The Installer window and the image build both use the `install` job.
+The package's postinst calls `refresh_console` and `refresh_archive` to
+update an existing console and archive source on upgrade.
 """
 
 import argparse
@@ -165,8 +162,7 @@ WITHOUT_A_FILE = ("zram", "none")
 #: much of the card a file takes rather than how long it says it is.
 STAT_BLOCK_BYTES = 512
 
-#: The machine a fresh configuration describes: the cube with the turbo board,
-#: which is what the one-liner gets as well. Where the disks live, where that
+#: A fresh configuration describes a NeXTcube Turbo. Where the disks live, where that
 #: configuration goes and where a picture is filed all come from
 #: `/etc/previously/config.ini`, which is the same file the tool reads.
 DEFAULT_MACHINE = "nextcube-turbo"
@@ -402,7 +398,7 @@ class Refused(Exception):
 #: Every job, and the steps each one takes. A request naming anything else is
 #: refused before a single value in it is looked at.
 #:
-#: `install` is what the one-liner and the Installer window ask for: the
+#: The Installer window and the image build use `install` for the
 #: emulator with everything around it, a system to run on it where one was
 #: asked for, and a configuration pointing at that system. It ends by starting
 #: the machine, so what an installation leaves behind is a running NeXT rather
@@ -933,8 +929,6 @@ def _host(work):
     The room is asked here as well as at the system step, because the steps
     between the two put minutes of packages on the card and a refusal at the
     system step takes all of them off again. This step changes nothing.
-    `install.sh` leaves its request without asking the service, so the service
-    refusing first is not enough on its own.
     """
     architecture = run(["dpkg", "--print-architecture"])
     if architecture != ARCHITECTURE:
@@ -1198,7 +1192,7 @@ def _apt_install(work, arguments):
       and any option that goes with them.
 
     A step that installs a hundred packages takes minutes, and without this
-    the window and the one-liner show a step that looks stuck. apt writes its
+    the window shows a step that looks stuck. apt writes its
     status lines to the descriptor it is given, and standard output is the one
     this reads.
 
@@ -1370,8 +1364,7 @@ def _newest_tool(work):
 
     Nothing is recorded to undo. Going back would mean holding a copy of the
     package that is here now, and a failure leaves that one installed and
-    running, which is the safe direction and the one `install.sh --update-admin`
-    takes for the same reason.
+    running.
 
     The directory goes whichever way this ends, and the reversal record holds
     the same removal, so nothing is left on the card by a run that stopped

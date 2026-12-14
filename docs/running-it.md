@@ -4,7 +4,7 @@ Everything the README leaves out: how a machine is set up, how to check the resu
 
 ## Writing the ready image
 
-Every release has an image for each of the six systems. Each is Raspberry Pi OS Lite as pi-gen builds it, with the admin tool installed and the same setup job run on it that the one-line script asks for, so its system is on the card and `previous.cfg` describes a NeXTcube Turbo. Nothing is fetched when the Pi starts, so a card works on a Pi that never sees a network. Another machine is chosen afterwards in the admin.
+Each release offers six Raspberry Pi OS Lite images. Each includes the Web Admin, the emulator, a NeXT system and a `previous.cfg` configured for a NeXTcube Turbo. The first boot works offline. You can choose a different machine in the Web Admin.
 
 `.github/workflows/image.yml` builds the base image from `image/` in this repository once, and `image/derive.sh` makes each of the six from it, which `image/os_list.py` names. The images hold NeXT's software and ROMs, so they are published on previous.li's mirror under `https://previous.li/nextfiles/cards/linux/v<version>/` rather than on GitHub. The release attaches `previously.rpi-imager-manifest`, the list Raspberry Pi Imager reads them from, with a picture of each board for that list. The list's name stays the same in every release, so `releases/latest/download/` always names the newest.
 
@@ -14,28 +14,10 @@ At the first start:
 
 - The root partition grows to the whole card or stick.
 - cloud-init applies the Imager's settings and renames the image's first user, `pi`, to the name you set. `previously-owner.service` then points the admin and the console at that user and their home, before either starts.
-- The console starts NeXTSTEP once cloud-init is through, which `previously-first-boot.service` sees to on this one start.
-- cloud-init switches itself off for every later start, as on a machine set up with the script.
+- The console starts the selected system once cloud-init is through, which `previously-first-boot.service` sees to on this one start.
+- cloud-init switches itself off for every later start.
 
 An image is only as large as what it holds. A system's disk is two gigabytes long and takes up only what the system has written to it, and the root partition is sized by what its files take, with the margin pi-gen gives Raspberry Pi OS Lite.
-
-## Setting a machine up with one line
-
-One line, on the Pi, over SSH:
-
-```bash
-curl -fsSL https://previous.li/install.sh | bash
-```
-
-It installs the admin tool as a Debian package and hands the rest to the tool's helper, which runs the same job the Installer window runs from a browser. The helper installs `cage` and `7zip`, adds the signed [Window Maker Live archive](https://wmlive.rumbero.org/repo/) pinned to Previous alone, and installs Previous from it. A network that cannot reach the archive gets the same packages from its copy at `https://previous.li/apt/wmlive/`, which the archive's signature covers as well. The helper then fetches NeXTSTEP 3.3, writes `~/.config/previous/previous.cfg`, silences the startup and hands the first screen to a console of its own, which starts Previous without waiting for the network. From the moment Linux has a screen until the emulator takes it over, the screen shows the boot screen of Previously BM, with the NeXT the emulator runs. It switches off what Raspberry Pi OS starts and NeXTSTEP does not need: cloud-init, which has applied Raspberry Pi Imager's settings by then, the wait for the network, the ext4 checks for LVM, desktop drive mounting and the switch that turns SSH on from the boot partition. Last, it sends the sound to a speaker and starts the machine. The script shows each step as it happens, and at the end NeXTSTEP is on the Pi's screen. It then says where the admin answers, which is `http://<hostname>.local:8810`. Open it and choose a password.
-
-Run it as the user the machine will belong to, not under `sudo`. Previously then runs as that user, whether it is the first user of the card or another. It raises its own privileges where it needs them, asking for your password once, before it prints anything else. The pipe does not get in the way of that, because `sudo` reads the password from the terminal device rather than from stdin.
-
-Every step exists once, in `admin/previously/setup.py`, one function each, and that file is what to read to do any of them by hand.
-
-Running it a second time changes nothing that is already in place. A step that finds its work done skips itself and says so: a system already on the card is not fetched again, and an existing configuration is left exactly as it is.
-
-The admin tool is the one exception. Where the one on the Pi is older than the newest release, a second run replaces it first, so a fix released since a failed run takes effect. Where a run is still under way on the Pi, from an earlier start of the script or from the Installer window, the script waits for it to end before it does anything.
 
 ## The Installer window
 
@@ -47,26 +29,15 @@ It says what each system costs to fetch and what would be left on the card befor
 
 ## When it stops half way
 
-A step that fails puts back what it changed, and the steps before it as well, in reverse order. The script says which step stopped it and what was put back, and the Installer window says the same and can try again.
-
-Ctrl+C while the admin tool is being installed takes the tool off again. Once the helper has the job, the Pi carries on by itself. Ctrl+C then stops the script from watching and nothing else, and the Installer window shows how far it is.
+If a step fails, the helper reverses its changes and those of earlier steps in reverse order. The Installer window shows the failed step and lets you retry.
 
 Only this run's own changes are reversed. A package that was already installed stays, and an existing configuration is not touched. A step that skipped itself records nothing, so it can never take away what it found in place.
 
 The refreshed package lists are the one thing left behind. They are more current than before and harm nothing.
 
-## Running it off the network
-
-The script reads no file beside itself, so a single copy at a URL is the whole deployment. Two properties make that safe:
-
-- All the work sits in functions, and nothing executes until `main` is called on the last line. A download cut short runs nothing at all rather than half of it.
-- Nothing in it reads from stdin, which is where the script itself arrives when piped in. A program that did would swallow the rest of the script. `DEBIAN_FRONTEND=noninteractive` is set for that reason, because a package asking a configuration question would reach for stdin.
-
-Anyone who wants to read it first can read [the one file on GitHub](https://github.com/phranck/previously/blob/main/install.sh). Pages serves it as `application/x-sh`, so a browser sent to that address saves it rather than showing it.
-
 ## Checking the result
 
-The installation ends with the machine starting on the Pi's screen. The gray NeXT screen appears, and about a minute later NeXTSTEP 3.3 shows its Welcome panel, where a language and a keyboard are chosen. After OK it logs `me` in by itself and shows the Workspace. Every later start goes straight to the Workspace, which takes about a minute from the gray screen on a Pi 5 and a little longer on a Pi 4.
+The first boot starts the selected system on the Pi's screen. With NeXTSTEP 3.3 the gray NeXT screen appears and the system then shows its Welcome panel, where a language and a keyboard are chosen. After OK it logs `me` in by itself and shows the Workspace. Every later start goes straight to the Workspace, which takes about a minute from the gray screen on a Pi 5 and a little longer on a Pi 4.
 
 A system fetched later in the Installer window starts with its Welcome panel as well, except NeXTSTEP 2.2, which goes straight to the Workspace. The account is `me`, with no password, and `root` has none either.
 
@@ -88,10 +59,6 @@ sudo systemctl restart previously-console
 Previous draws NeXTSTEP at the 1120 by 832 of the real hardware and fits that into the monitor. On a larger monitor the console enlarges it by whole pixels before it is scaled to fit, so it fills the screen and its edges stay sharp. On a smaller monitor, such as a 1024 by 600 panel, it is scaled down to fit. Either way it keeps its proportions, so a monitor of another shape shows black bars along two of its edges.
 
 The monitor can be unplugged while NeXTSTEP runs and plugged in again later. Mouse and keyboard work as soon as it is back.
-
-## Using your own disk image
-
-Put it into `~/nextstep` as `nextstep-3.3.dd` before running the script. It finds it, skips the download, and writes the configuration against your image. Every system is looked for under its own name the same way, such as `openstep-4.2.dd`, and an image under any other name is not one the script knows to use.
 
 ## Updating Previous
 
@@ -124,23 +91,9 @@ The window then says which step it is on and how much of the package has come do
 
 An update that fails leaves the tool that is here running, and the window says which step stopped it and why. A board that cannot reach GitHub offers no update and says that it does not know what is published.
 
-**From a shell**, which is what a machine with no admin tool on it needs:
+The update also refreshes the console that starts the emulator and the package source for Previous where they are present.
 
-```bash
-curl -fsSL https://previous.li/install.sh | bash -s -- --update-admin
-```
-
-From a checkout on the Pi, the same script builds the package out of what is beside it:
-
-```bash
-./install.sh --update-admin
-```
-
-A package built from a checkout also takes the library that shows Previous sharp, and the Pi compiles it first. That needs a compiler and SDL's headers on the Pi. Where they are missing, the script names the packages that bring them.
-
-However the tool is replaced, from the window or from a shell, the console that starts the emulator and the source Previous comes from are brought up to the new version as well, where the machine has them.
-
-The password in `/var/lib/previously/password` and the configuration in `/etc/previously/config.ini` both survive either way, because the password is state the tool wrote itself and the configuration is a conffile that an upgrade never overwrites. `dpkg-query -W previously` says on the Pi itself what the window says in the browser.
+The password in `/var/lib/previously/password` and the configuration in `/etc/previously/config.ini` both survive the update, because the password is state the tool wrote itself and the configuration is a conffile that an upgrade never overwrites. `dpkg-query -W previously` says on the Pi itself what the window says in the browser.
 
 **The browser shows the release, and the Pi knows which build it is.** In the window a version reads as `1.0.0`. The package itself carries more: anything built between two releases says how far it stands from the last tag and which commit it came from, so `1.0.0+7.g2f250d5` is seven commits past the release and `1.0.0~7.g2f250d5` is seven commits on the way to one that has not been tagged yet, and a build from a tree with something uncommitted in it ends in `.modified`. Every one of those sorts the way apt expects, so an upgrade is an upgrade in either direction. `dpkg-query -W previously` is where you read it when you need it.
 
@@ -162,5 +115,3 @@ Shut NeXTSTEP down from within NeXTSTEP, never by pulling power. Its file system
 ## The website
 
 The page at [previous.li](https://previous.li/) is its own repository, [phranck/previous.li](https://github.com/phranck/previous.li), and its README says how it is made and where its pictures come from.
-
-`install.sh` is the one thing the two share, and its source is here. That repository fetches it and serves it, so the line at the top of this documentation reaches the same script that sits beside the tool it installs. Editing the copy over there would put a second version of it in the world, and the one people run would be the one that drifted.
