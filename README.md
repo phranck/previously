@@ -11,37 +11,33 @@
 
 </div>
 
-# Previously
+# Previously for Linux
 
-A Raspberry Pi 4 or 5 that starts straight into NeXTSTEP. No desktop behind it, no login to get past, nothing on the screen but the gray NeXT panel. The emulator underneath is [Previous](https://previous.nextcommunity.net/), and the machine it pretends to be is a NeXTcube Turbo, one of eleven it can be. On a monitor larger than the NeXT's own 1120 by 832, NeXTSTEP fills the screen and stays sharp.
+Boot a Raspberry Pi 4 or 5 directly into NeXTSTEP or OPENSTEP. Each image includes Raspberry Pi OS Lite, the [Previous](https://previous.nextcommunity.net/) emulator and the Web Admin.
 
-Raspberry Pi Imager writes the system to a card. After the first boot, the Web Admin lets you manage the machine from a browser.
+## Quick start
 
-## Installing it
+1. Install [Raspberry Pi Imager 2](https://www.raspberrypi.com/software/) and open the [Previously manifest](https://github.com/phranck/previously/releases/latest/download/previously.rpi-imager-manifest) in it.
+2. Select your Pi and one of six systems, from NeXTSTEP 2.2 to OPENSTEP 4.2. NeXTSTEP 3.3 appears first.
+3. Set the Pi’s hostname, username and password. Configure Wi-Fi if needed, then write the image to a microSD card or USB drive of at least 8 GB.
+4. Boot the Pi from that drive. Your chosen system starts as a NeXTcube Turbo, even without a network connection.
 
-**Write the ready image** to a card or a USB stick of 8 GB or more:
+## Web Admin
 
-1. Install [Raspberry Pi Imager](https://www.raspberrypi.com/software/) 2, or update an older one. Version 1 cannot set up Raspberry Pi OS trixie, which the image is built on.
-2. Download [Previously for Raspberry Pi Imager](https://github.com/phranck/previously/releases/latest/download/previously.rpi-imager-manifest) and open the file. Raspberry Pi Imager starts with Previously in its list.
-3. Choose your Raspberry Pi 4 or 5, then the system, from NeXTSTEP 2.2 to OPENSTEP 4.2.
-4. Set a user name, a hostname, a password and the Wi-Fi as you would for Raspberry Pi OS. Any names will do.
+On the same network, open `http://<hostname>.local:8810` using the hostname you set in Imager. Choose a Web Admin password on your first visit. You can switch machines, manage disks and displays, and save configurations.
 
-The card holds the system you chose, so the Pi starts straight into it without a network, as a NeXTcube Turbo. The admin answers at `http://<hostname>.local:8810`, and that is where you switch to another machine.
+## Documentation
 
-## The admin
+- [Running Previously](docs/running-it.md) covers first boot, updates, display scaling and SSH access.
+- [Web Admin](admin/README.md) documents the admin service and its tools.
+- [Measuring a boot](docs/measuring.md) explains how to measure startup time and CPU use.
+- [previous.li](https://previous.li/) is the project website.
 
-Machines, drives and displays are things you pick rather than values you type. Complete configurations move by drag and drop, and any of them can be changed and kept as your own. It answers on the network, so the Pi never needs a keyboard of its own. Its Activity Monitor shows what every core of the Pi is doing as a row of LEDs, twice a second.
+## Credits
 
-The icons are the original files out of a NeXTSTEP 3.3 disk image, the window buttons are cut pixel for pixel out of a screenshot of the running system, and the grays, edges and rasters are read off that screenshot. What NeXTSTEP had no picture of, such as the icon of a PNG file or the circuit boards, is drawn to match.
+Thanks to Andreas Grabher and all contributors to [Previous](https://previous.nextcommunity.net/).
 
-## More
-
-- [previous.li](https://previous.li/) is the page this installs from.
-- [Running it](docs/running-it.md) covers the rest: how the image is built, how to check the result, how to update the emulator and the admin, and how to get back into a machine whose screen now belongs to a NeXT.
-
-## Thanks
-
-To Andreas Grabher and everyone on [Previous](https://previous.nextcommunity.net/), without whom none of this would run at all.
+The Web Admin uses icons from a NeXTSTEP 3.3 disk image and window buttons from a NeXTSTEP screenshot.
 
 NeXT, NeXTSTEP, OPENSTEP and the NeXT cube logo are registered trademarks of Apple Computer, Inc. Raspberry Pi is a trademark of Raspberry Pi Ltd. Neither of them has anything to do with this project, and neither the marks nor the icons taken from a NeXTSTEP disk image are covered by the license below.
 
