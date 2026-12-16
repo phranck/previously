@@ -15,7 +15,9 @@
 # The root partition grows first by what the setup asks to find free before
 # it fetches a system, and shrinks afterwards to what its files take plus the
 # margin pi-gen gives a root partition, so a card that has not yet grown its
-# root at the first boot has the room Raspberry Pi OS Lite has.
+# root at the first boot has the room Raspberry Pi OS Lite has. Before it is
+# compressed, boot_check.py makes sure it starts from an SD card, a USB stick
+# and an NVMe drive alike.
 
 set -euo pipefail
 
@@ -129,6 +131,17 @@ start=$(sfdisk -J "$card" | python3 -I -c \
 sectors=$((wanted / SECTOR_BYTES))
 echo "$start,$sectors" | sfdisk --no-reread --no-tell-kernel -N "$ROOT_PARTITION" "$card"
 truncate -s "$(((start + sectors) * SECTOR_BYTES))" "$card"
+
+# The image as it ships, read only: an SD card, a USB stick and an NVMe drive
+# give the kernel three names for the disk, and boot_check.py refuses an image
+# that names its partitions in any way but the one all three share.
+echo "Checking that it starts from any disk"
+attach
+mount -o ro,noload "$partition" "$root"
+mount -o ro "${loop}p1" "$root/boot/firmware"
+python3 -I "$here/boot_check.py" "$card" "$root"
+umount -R "$root"
+detach
 
 echo "Compressing into $out"
 xz -T0 "-$XZ_LEVEL" -c "$card" > "$out"

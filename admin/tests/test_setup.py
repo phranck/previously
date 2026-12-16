@@ -584,6 +584,19 @@ def test_everything_that_draws_on_the_screen_is_silenced():
     assert len(quietened.splitlines()) == 1, "the kernel reads one line"
 
 
+def test_a_quiet_boot_still_finds_and_grows_its_root_on_any_disk():
+    """The root is named by PARTUUID, which an SD card, a USB stick and an NVMe
+    drive share, `rootwait` waits for a USB stick to appear, and `resize` has
+    Raspberry Pi OS grow the root at the first boot. Each stays as it was."""
+    stock = ("console=serial0,115200 console=tty1 root=PARTUUID=73c4e3e2-02"
+             " rootfstype=ext4 fsck.repair=yes rootwait resize\n")
+    quietened = setup._quietened(stock).split()
+
+    for argument in ("root=PARTUUID=73c4e3e2-02", "rootfstype=ext4", "rootwait",
+                     "resize"):
+        assert quietened.count(argument) == 1, argument
+
+
 @pytest.fixture
 def boot_files(tmp_path, monkeypatch):
     """The two boot files, as a fresh card has them, and the file that holds
